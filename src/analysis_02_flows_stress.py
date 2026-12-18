@@ -44,38 +44,50 @@ def rolling_flow(d, n):
     return cum / base
 
 
+DATED = r"\d{2}-\d{2}|만기"  # 만기형·만기자동연장 ETF: 만기 청산·롤오버로 좌수가 줄어 환매 압력과 다르다
+
+
 def liquidity_stats(d):
+    """환매 압력 = 상장좌수 감소율 (1 - 좌수_t / 좌수_{t-n}).
+
+    좌수×NAV 기반 추정 순유출을 n일 전 순자산으로 나누면 좌수와 순자산의 반영일이 하루 어긋날 때
+    100%를 넘는 값이 나온다(예: SOL 머니마켓액티브 2025.01.22 순자산 먼저 감소, 좌수는 다음 날).
+    좌수 감소율은 반영일 차이와 무관하므로 환매 충격의 크기는 이것으로 잡고, 금액 기준 추정치는 참고로만 둔다.
+    """
     d = d.copy()
-    for n in (5, 20):
-        d[f"flow_{n}d"] = rolling_flow(d, n)
+    g = d.groupby("isu_cd")
+    for n in (1, 5, 20):
+        d[f"shr_{n}d"] = d["shrs"] / g["shrs"].shift(n) - 1
+        d[f"base_aum_{n}d"] = g["aum"].shift(n)
+        d[f"amt_{n}d"] = g["flow"].transform(lambda s: s.rolling(n, min_periods=n).sum()) / d[f"base_aum_{n}d"]
+    d["nav_jump"] = g["nav"].pct_change().abs() > 0.2  # 분할·병합 의심
     rows = []
     for cd, x in d.groupby("isu_cd"):
-        x = x[x["aum_prev"] >= 1e10]  # 순자산 100억 미만 구간 제외(비율 왜곡)
-        if len(x) < 120:
-            continue
-        r = {"isu_cd": cd, "isu_nm": x["isu_nm"].iat[0], "category": x["category"].iat[0],
-             "sub_category": x["sub_category"].iat[0], "days": len(x),
-             "aum_last": x["aum"].iat[-1], "last_dd": x["bas_dd"].iat[-1].date()}
-        for col, n in (("flow_pct", 1), ("flow_5d", 5), ("flow_20d", 20)):
-            s = x[col].dropna()
-            if s.empty:
+        nm = x["isu_nm"].iat[0]
+        dated = bool(pd.Series([nm]).str.contains(DATED, regex=True).iat[0])
+        r = {"isu_cd": cd, "isu_nm": nm, "category": x["category"].iat[0],
+             "sub_category": x["sub_category"].iat[0], "dated": dated,
+             "aum_last": x["aum"].iat[-1], "last_dd": x["bas_dd"].iat[-1].date(),
+             "split_suspect": int(x["nav_jump"].sum())}
+        for n in (1, 5, 20):
+            y = x[x[f"base_aum_{n}d"] >= 1e10]  # 시작 시점 순자산 100억 미만 구간 제외
+            s = y[f"shr_{n}d"].dropna()
+            r["days"] = len(y)
+            if len(s) < 120:
                 continue
             i = s.idxmin()
             r[f"worst_{n}d"] = s.min()
-            r[f"worst_{n}d_dd"] = x.loc[i, "bas_dd"].date()
+            r[f"worst_{n}d_dd"] = y.loc[i, "bas_dd"].date()
             r[f"p01_{n}d"] = s.quantile(0.01)
             r[f"p05_{n}d"] = s.quantile(0.05)
-        # 연말 유출: 12/10 전후 기준 → 다음해 1/5 전후까지 누적
-        ye = []
-        for y in range(2020, 2026):
-            a = x[(x["bas_dd"] >= f"{y}-12-01") & (x["bas_dd"] <= f"{y+1}-01-10")]
-            if len(a) < 10:
+            r[f"worst_amt_{n}d"] = y[f"amt_{n}d"].min()  # 참고: 금액 기준 추정(반영일 불일치 영향)
+        # 연말: 12/01 직전 좌수 대비 12/01~다음해 1/10 사이 최저 좌수
+        for yy in range(2020, 2026):
+            a = x[(x["bas_dd"] >= f"{yy}-12-01") & (x["bas_dd"] <= f"{yy + 1}-01-10")]
+            b = x[x["bas_dd"] < f"{yy}-12-01"]
+            if len(a) < 10 or b.empty or b["aum"].iat[-1] < 1e10:
                 continue
-            base = a["aum_prev"].iat[0]
-            cum = a["flow"].cumsum() / base
-            ye.append((y, cum.min()))
-        for y, v in ye:
-            r[f"ye{y}"] = v
+            r[f"ye{yy}"] = a["shrs"].min() / b["shrs"].iat[-1] - 1
         rows.append(r)
     return pd.DataFrame(rows)
 
@@ -102,6 +114,9 @@ def etf_2022(d):
                  "aum_0930": x.loc[x["bas_dd"] <= "2022-09-30", "aum"].iloc[-1] if (x["bas_dd"] <= "2022-09-30").any() else np.nan,
                  "aum_1130": x.loc[x["bas_dd"] <= "2022-11-30", "aum"].iloc[-1] if (x["bas_dd"] <= "2022-11-30").any() else np.nan,
                  "flow_1004_1130": x.loc[(x["bas_dd"] >= "2022-10-04") & (x["bas_dd"] <= "2022-11-30"), "flow"].sum(),
+                 "shr_chg_0930_1130": (x.loc[x["bas_dd"] <= "2022-11-30", "shrs"].iloc[-1]
+                                       / x.loc[x["bas_dd"] <= "2022-09-30", "shrs"].iloc[-1] - 1)
+                 if (x["bas_dd"] <= "2022-09-30").any() else np.nan,
                  "navret_1004_1130": (1 + x.loc[(x["bas_dd"] >= "2022-10-04") & (x["bas_dd"] <= "2022-11-30"), "ret_nav"]).prod() - 1,
                  "min_dret": x.loc[(x["bas_dd"] >= "2022-10-04") & (x["bas_dd"] <= "2022-12-30"), "ret_nav"].min(),
              }), include_groups=False).reset_index())
@@ -122,13 +137,18 @@ def main():
 
     pd.set_option("display.width", 250)
     pd.set_option("display.max_columns", 30)
-    mm = ls[ls["category"] == "단기자금"].sort_values("aum_last", ascending=False).head(15)
-    cols = ["isu_nm", "aum_last", "worst_1d", "worst_1d_dd", "p01_1d", "worst_5d", "worst_5d_dd",
-            "worst_20d", "worst_20d_dd", "ye2022", "ye2023", "ye2024", "ye2025"]
+    mm = ls[ls["sub_category"] == "머니마켓"].sort_values("aum_last", ascending=False)
+    cols = ["isu_nm", "worst_1d", "worst_5d", "worst_5d_dd", "worst_amt_5d", "p05_5d",
+            "worst_20d", "worst_20d_dd", "ye2023", "ye2024", "ye2025", "split_suspect"]
     print(mm[[c for c in cols if c in mm]].round(4).to_string())
-    print(w[["cd91", "cp91", "msb91", "cp_cd_bp", "aa_ktb3_bp", "cd_msb_bp"]]
-          .loc["2022-09-26":"2023-01-31"].iloc[::5].round(3).to_string())
-    print(per.sort_values("aum_0930", ascending=False).head(12).round(5).to_string())
+    nd = ls[~ls["dated"]]
+    print("비만기형 최악 5일 < -60%:", (nd["worst_5d"] < -0.6).sum(), "/ 금액기준:", (nd["worst_amt_5d"] < -0.6).sum(),
+          "/ 100% 초과(금액):", (ls["worst_amt_5d"] < -1).sum())
+    s = per[per["sub_category"] == "단기채"]
+    print("2022 단기채", len(s), "좌수 20%+ 감소:", (s["shr_chg_0930_1130"] <= -0.2).sum(),
+          "금액 합산:", round(s["flow_1004_1130"].sum() / s["aum_0930"].sum(), 4))
+    print(s[["isu_nm", "aum_0930", "flow_1004_1130", "shr_chg_0930_1130"]]
+          .assign(amt=lambda t: t.flow_1004_1130 / t.aum_0930).round(3).to_string())
 
 
 if __name__ == "__main__":

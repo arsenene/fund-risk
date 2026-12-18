@@ -25,7 +25,7 @@ LIMITS = [
 ]
 
 
-MIN_ID_RATE = 0.8  # 신용물 만기 식별률이 이보다 낮으면 유동성 한도는 판단 보류
+MIN_ID_RATE = 0.8  # 신용물 만기 식별률 데이터 품질 경보선(판정과는 별개)
 
 
 def status(v, direction, warn, lim):
@@ -43,7 +43,12 @@ def main():
     ex = pd.read_csv(PROC / f"exposure_{a.date}.csv", dtype={"etf_cd": str})
     st = pd.read_csv(PROC / f"stress_{a.date}.csv", dtype={"etf_cd": str})
     ex = ex[ex["category"] == "단기자금"]
-    df = ex.merge(st[["etf_cd", "wam_eff_days", "cover_15_lu0", "cover_obs_lu0", "mat_id_rate"]], on="etf_cd", how="left")
+    df = ex.merge(st[["etf_cd", "wam_eff_days", "cover_15_lu0", "cover_obs_lu0", "mat_id_rate",
+                      "L1", "L2", "LU", "obs_worst5d"]], on="etf_cd", how="left")
+    # 만기 미상분이 전부 7일 내 만기라고 볼 때의 상한값 → 하한(LU 0%)과 상태가 다르면 '가정 의존'
+    best7 = df["L1"] + df["L2"] + df["LU"]
+    df["cover_15_lu0_best"] = best7 / 0.15
+    df["cover_obs_lu0_best"] = best7 / df["obs_worst5d"]
     df = df.sort_values("net_asset", ascending=False)
     rows = []
     for _, r in df.iterrows():
@@ -59,13 +64,18 @@ def main():
             if col in ("issuer_top1", "issuer_top5", "spc_w") and r.get("credit_w", 0) < 0.2:
                 v = np.nan  # 신용물이 거의 없는 ETF(국공채·합성)는 신용 집중 한도 비대상
             s = status(v, d, w, lim)
-            if col.startswith("cover_") and s != "-" and r.get("mat_id_rate", 1) < MIN_ID_RATE:
-                s = "판단보류"  # 만기 식별률이 낮으면 현금화 비율은 데이터 부족을 반영할 뿐이다
+            if col.startswith("cover_") and s != "-":
+                s_best = status(r[col + "_best"], d, w, lim)
+                if s_best != s:
+                    s = "판단보류"  # 만기 미상분 처리에 따라 판정이 바뀜 → 만기 확인 필요
             o[col] = v
             o[col + "_상태"] = s
             n_breach += s == "초과"
             n_warn += s == "주의"
         o["초과수"], o["주의수"] = n_breach, n_warn
+        idr = r.get("mat_id_rate")
+        o["만기식별률"] = idr
+        o["데이터경보"] = "식별률 80% 미만" if pd.notna(idr) and idr < MIN_ID_RATE else ""
         rows.append(o)
     out = pd.DataFrame(rows)
     out.to_csv(PROC / f"limits_{a.date}.csv", index=False, encoding="utf-8-sig")
@@ -78,7 +88,7 @@ def main():
     defs.to_csv(PROC / "limits_definition.csv", index=False, encoding="utf-8-sig")
     print(defs.drop(columns="설명").round(3).to_string())
     pd.set_option("display.width", 250)
-    show = ["isu_nm", "aum_억"] + [c + "_상태" for c, *_ in LIMITS] + ["초과수", "주의수"]
+    show = ["isu_nm"] + [c + "_상태" for c, *_ in LIMITS] + ["초과수", "주의수", "데이터경보"]
     print(out[show].head(25).to_string())
 
 

@@ -60,15 +60,18 @@ def main():
         b, e2, r2 = ols(xs["ret"].values, xs[[t, "spr"]].values)
         b1, _, r2_1 = ols(xs["ret"].values, xs[[t]].values)
         bl, _, r2_l = ols(xs["ret"].values, xs[["level"]].values)
+        b1a, _, r2_1a = ols(x["ret"].values, x[[t]].values)  # 이상치 제거 전(실제 손실일 포함)
+        bla, _, _ = ols(x["ret"].values, x[["level"]].values)
         rows.append({
             "isu_cd": cd, "isu_nm": x["isu_nm"].iat[0], "category": x["category"].iat[0],
             "sub_category": x["sub_category"].iat[0], "n": int(keep.sum()), "dropped": int((~keep).sum()),
             "aum_last": x["aum"].iat[-1], "tenor": t,
             "dur_1f": -b1[1] * 100, "r2_1f": r2_1,
             "dur_level": -bl[1] * 100, "r2_level": r2_l,
+            "dur_1f_all": -b1a[1] * 100, "r2_1f_all": r2_1a, "dur_level_all": -bla[1] * 100,
             "dur": -b[1] * 100, "spr_dur": -b[2] * 100, "r2": r2,
             "vol_ann": xs["ret"].std() * np.sqrt(250),
-            "carry_ann": b[0] * 250,
+            "intercept_ann": b[0] * 250,  # 회귀 절편(연율). 캐리로 단정하지 않음
         })
     out = pd.DataFrame(rows).sort_values("aum_last", ascending=False)
     out.to_csv(OUT / "duration.csv", index=False, encoding="utf-8-sig")

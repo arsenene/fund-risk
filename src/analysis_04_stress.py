@@ -98,7 +98,7 @@ def redeem(g, val, out_pct, haircut=SALE_HAIRCUT):
     rem = left.sum()
     iss = left[g["credit"]].groupby(g.loc[g["credit"], "issuer"]).sum()
     return {
-        "sale_cost": cost / rem if rem > 0 else np.nan,     # 잔존 투자자 부담
+        "sale_cost_abs": cost,                               # 매각 할인비용(기준 순자산 1 대비)
         "sold_discounted": sold_disc / V,                    # 만기 전 할인 매각 비중(충격 후 순자산 대비)
         "shortfall": max(need, 0) / V,
         "spc_after": left[g["spc"]].sum() / rem if rem > 0 else np.nan,
@@ -133,16 +133,29 @@ def main():
              # 듀레이션 3종 비교: 모형(잔존만기 기반) vs 실증(NAV 회귀)
              "dur_model": (g["w"] * g["rate_dur"]).sum(),
              "spr_dur_model": (g["w"] * g["spr_dur"]).sum(),
-             "dur_emp": dur["dur_level"].get(cd, np.nan),
+             # 실증 민감도 2종: 설명력 최고 단일 만기 금리 기준 / 국고 3·5·10년 평균(수준) 기준
+             "emp_dur_best": dur["dur_1f"].get(cd, np.nan),
+             "emp_best_tenor": dur["tenor"].get(cd, None),
+             "emp_best_r2": dur["r2_1f"].get(cd, np.nan),
+             "emp_dur_level": dur["dur_level"].get(cd, np.nan),
              "obs_worst5d": obs5}
         # 1) 평가손실
         r["loss_rate100"] = r["dur_model"] * RATE_SHOCK
         r["loss_spr150"] = r["spr_dur_model"] * SPREAD_SHOCK
         # 2) 7일 내 현금화분 / 환매 — 관측만기 기준 + 만기 미상분 민감도
+        known7 = L["L1"] + L["L2"]
         for p in LU_IN7_SENS:
-            liq7 = L["L1"] + L["L2"] + p * L["LU"]
+            liq7 = known7 + p * L["LU"]
             r[f"cover_15_lu{int(p*100)}"] = liq7 / REDEEM_HYP
             r[f"cover_obs_lu{int(p*100)}"] = liq7 / obs5 if obs5 and obs5 > 0 else np.nan
+        # 역스트레스: 만기 미상분 중 최소 몇 %가 7일 내 만기여야 15% 환매를 감당하는가
+        if known7 >= REDEEM_HYP:
+            r["lu_needed_15"], r["judge_15"] = 0.0, "확인분만으로 충당"
+        elif known7 + L["LU"] < REDEEM_HYP:
+            r["lu_needed_15"], r["judge_15"] = np.nan, "미상분 전부 포함해도 부족"
+        else:
+            r["lu_needed_15"] = (REDEEM_HYP - known7) / L["LU"]
+            r["judge_15"] = "가정에 따라 달라짐(만기 확인 필요)"
         # 3) 결합 시나리오: 충격 후 환매
         val = shocked(g)
         for tag, o in (("15", REDEEM_HYP), ("obs", obs5)):
@@ -151,8 +164,10 @@ def main():
             res = redeem(g, val, o)
             for k, v in res.items():
                 r[f"{k}_{tag}"] = v
-        mkt = r["loss_rate100"] + r["loss_spr150"]
-        r["combined_15"] = 1 - (1 - mkt) * (1 - r.get("sale_cost_15", 0))
+            # 잔존 투자자 1좌당 손실: 1 - [V(1-r) - C] / (1-r)   (V 충격 후 가치, r 환매율, C 할인비용)
+            V, C = val.sum(), res["sale_cost_abs"]
+            r[f"combined_{tag}"] = 1 - (V * (1 - o) - C) / (1 - o)
+            r[f"sale_cost_{tag}"] = C / (1 - o)  # 할인비용의 잔존 투자자 부담분(1좌당)
         r["spc_before"] = g.loc[g["spc"], "w"].sum()
         r["top1_before"] = g[g["credit"]].groupby("issuer")["w"].sum().max() if credit_w > 0 else 0
         rows.append(r)
@@ -160,7 +175,7 @@ def main():
     out.to_csv(PROC / f"stress_{a.date}.csv", index=False, encoding="utf-8-sig")
     pd.set_option("display.width", 280)
     pd.set_option("display.max_columns", 40)
-    cols = ["isu_nm", "L1", "L2", "L3", "L4", "LU", "mat_id_rate", "dur_model", "dur_emp",
+    cols = ["isu_nm", "L1", "L2", "LU", "mat_id_rate", "obs_worst5d", "lu_needed_15", "judge_15", "dur_model", "emp_dur_best",
             "cover_15_lu0", "cover_15_lu20", "cover_15_lu50", "loss_rate100", "loss_spr150",
             "sold_discounted_15", "sale_cost_15", "combined_15"]
     print(out[cols].head(20).round(4).to_string())
