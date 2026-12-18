@@ -1,0 +1,9 @@
+.env
+__pycache__/
+data/raw/
+*.pyc
+.venv/
+data/*.log
+data/processed/flows_daily.csv
+docs/진행상황.md
+docs/보고서_초안.md

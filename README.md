@@ -1,0 +1,48 @@
+# fund-risk — 단기자금·채권형 ETF 위험 점검
+
+공시 자료(KRX ETF 구성종목·일별 시세, 한국은행 ECOS 금리)로 국내 단기자금·채권형 ETF 176종목의 시장·신용·유동성 위험을 측정하고, 위기상황 테스트와 모의 한도 점검까지 수행하는 분석 프로젝트입니다.
+
+관측값(공시·시장 자료에서 그대로 계산한 값)과 가정(충격 크기, 만기 추정 등)을 구분해 기록합니다.
+
+## 분석 내용
+| 단계 | 스크립트 | 내용 |
+|---|---|---|
+| 노출 진단 | `src/analysis_01_exposure.py` | 자산유형, 발행사 집중도(1위·상위5·HHI), 유동화(SPC) 비중, 스왑 거래상대방, 잔존만기 |
+| 유출입·2022 재현 | `src/analysis_02_flows_stress.py` | 순유출입(좌수 변화 × NAV), 최악 1/5/20일 유출, 연말 유출, 2022년 단기 신용경색 구간 |
+| 실증 듀레이션 | `src/analysis_03_duration.py` | NAV 일수익률의 금리·스프레드 회귀, 분배락 추정일 제외 |
+| 위기상황 테스트 | `src/analysis_04_stress.py` | 유동성 버킷(L1~L4), 환매 워터폴, 금리 +100bp·스프레드 +150bp·5일 15% 환매 결합 |
+| 한도 점검 | `src/analysis_05_limits.py` | 모의 내부 한도(경보선·한도) 대비 정상·주의·초과 |
+
+## 구성종목에서 만기·유형 추정
+KRX 구성종목(PDF)에는 만기·등급 열이 없어 `src/holdings.py`에서 다음 규칙으로 추정합니다.
+- CP·전자단기사채: 종목명의 발행일·일수 (`CP(발행사 20261123-30-3)`)
+- 국고채: 종목명의 만기 표기 (`국고채권02125-2706`)
+- 은행채·산금채: 종목명의 만기연수 + 표준코드 발행월 (`부산은행2026-01이1.5A-14`, `KR6005281G14` → 2026-01 발행 1.5년물)
+- 유형 보정: 표준코드 접두어 (KRZE=CD, KRZF=CP, KRZS=전단채)
+- 그래도 알 수 없는 만기는 분석 단계에서 가정값 사용 (CD·CP·전단채 45일, 회사채·금융채 180일)
+
+## 데이터 수집
+| 자료 | 스크립트 |
+|---|---|
+| ETF 일별 시세 (별도 DB에서 복사 / KRX OPEN API) | `src/import_src.py`, `src/krx_daily_collect.py` |
+| 금리 17종 (콜·KOFR·CD·CP·통안·국고 1~30년·산금채·회사채) | `src/ecos_collect.py` |
+| ETF 구성종목: 최신일 + 상장 기간 월말 + 위기 구간 일별 | `src/pdf_collect.py` → `src/load_pdf.py` |
+
+원본 응답은 `data/raw/`에 일자별로 보관해 중단 후 이어받을 수 있습니다(저장소에는 포함하지 않음).
+
+## 실행
+```bash
+pip install pandas numpy psycopg pykrx requests python-dotenv
+# .env: KRX_API_KEY, ECOS_API_KEY, KRX_ID, KRX_PW, PG_HOST, PG_PORT, PG_USER, PG_PASSWORD
+python src/setup_db.py
+python src/ecos_collect.py
+python src/pdf_collect.py --workers 1 --sleep 1.0 && python src/load_pdf.py
+python src/analysis_01_exposure.py && python src/analysis_02_flows_stress.py
+python src/analysis_03_duration.py && python src/analysis_04_stress.py && python src/analysis_05_limits.py
+```
+
+## 한계
+- 분배금 자료가 없어 분배락일은 회귀 잔차로 추정해 제외
+- 구성종목 공시에 현금·RP가 어디까지 표시되는지 확인 필요
+- TIGER 합성 ETF의 TRS는 종목명에 거래상대방이 없어 거래상대방 집중도를 계산하지 못함
+- 한도 수치는 분석용 모의 기준이며 규정 수치가 아님
