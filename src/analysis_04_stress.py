@@ -180,7 +180,7 @@ def main():
             return L["L1"] + g.loc[(g["bucket"] != "L1") & (g["days_f"] <= off), "w"].sum()
         r["pay_front_days"] = offs[0]
         r["avail_front"] = avail_by(offs[0])
-        r["cover_front15"] = r["avail_front"] / REDEEM_HYP          # 첫날 15% 일시 청구 → T+2 지급
+        r["cover_front15"] = r["avail_front"] / REDEEM_HYP          # 첫날 15% 일시 청구 → T+1 지급
         ratios = [avail_by(o) / (REDEEM_HYP / EVEN_DAYS * (k + 1)) for k, o in enumerate(offs)]
         k = int(np.argmin(ratios))
         r["cover_even15"], r["even_bind_day"] = ratios[k], f"T+{k + PAY_LAG}"  # 매일 3% → 지급일별 누적 비교
