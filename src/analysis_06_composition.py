@@ -54,6 +54,9 @@ def snapshot(day, aum):
              **{k: bw.get(k, 0.0) for k in ("L1", "L2", "L3", "L4", "LU")},
              "credit_w": cr["w"].sum(), "spc_w": g.loc[g["spc"], "w"].sum(),
              "top1_w": cr.groupby("issuer")["w"].sum().max() if len(cr) else 0.0,
+             "top5_w": cr.groupby("issuer")["w"].sum().nlargest(5).sum() if len(cr) else 0.0,
+             # 발행사 HHI: 전체 평가금액 대비 신용물 발행사별 비중의 제곱합 × 10,000
+             "hhi": (cr.groupby("issuer")["w"].sum() ** 2).sum() * 1e4 if len(cr) else 0.0,
              "wam_eff_days": (g["w"] * g["days_eff"]).sum(),
              "wam_known_days": (g["w"] * g["days_f"]).sum() / g.loc[g["days_f"].notna(), "w"].sum()
              if g["days_f"].notna().any() else np.nan}
@@ -139,7 +142,7 @@ def main():
 
     k = c25[c25["isu_nm"] == "KODEX 머니마켓액티브"].sort_values("bas_dd")
     print("\n== KODEX 머니마켓액티브 일별")
-    print(k[["bas_dd", "shrs", "aum", "L1", "L2", "L3", "L4", "LU", "credit_w", "spc_w", "top1_w", "wam_eff_days",
+    print(k[["bas_dd", "shrs", "aum", "L1", "L2", "L3", "L4", "LU", "credit_w", "spc_w", "top1_w", "top5_w", "hhi", "wam_eff_days",
              "wam_known_days", "n_hold"]].assign(aum=lambda x: x.aum / 1e8).round(3).to_string())
 
     print("\n== 편출 관측 요약(만기 전 편출 = 이름상 만기보다 먼저 사라짐; 매각 확정 아님)")
