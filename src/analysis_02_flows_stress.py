@@ -141,9 +141,12 @@ def main():
     cols = ["isu_nm", "worst_1d", "worst_5d", "worst_5d_dd", "worst_amt_5d", "p05_5d",
             "worst_20d", "worst_20d_dd", "ye2023", "ye2024", "ye2025", "split_suspect"]
     print(mm[[c for c in cols if c in mm]].round(4).to_string())
+    # 통계는 만기형 제외(비만기형) 기준으로 통일하고, 전체 건수는 괄호로 병기
     nd = ls[~ls["dated"]]
-    print("비만기형 최악 5일 < -60%:", (nd["worst_5d"] < -0.6).sum(), "/ 금액기준:", (nd["worst_amt_5d"] < -0.6).sum(),
-          "/ 100% 초과(금액):", (ls["worst_amt_5d"] < -1).sum())
+    for lab, cond in (("좌수 최악 5일 < -60%", lambda t: t["worst_5d"] < -0.6),
+                      ("금액 최악 5일 < -60%", lambda t: t["worst_amt_5d"] < -0.6),
+                      ("금액 최악 5일 100% 초과", lambda t: t["worst_amt_5d"] < -1)):
+        print(f"{lab}: 비만기형 {cond(nd).sum()} / {len(nd)} (전체 {cond(ls).sum()} / {len(ls)})")
     s = per[per["sub_category"] == "단기채"]
     print("2022 단기채", len(s), "좌수 20%+ 감소:", (s["shr_chg_0930_1130"] <= -0.2).sum(),
           "금액 합산:", round(s["flow_1004_1130"].sum() / s["aum_0930"].sum(), 4))

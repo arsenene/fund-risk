@@ -15,6 +15,9 @@
   스프레드 듀레이션은 신용물 전체 잔존일수/365. 1년 상한 없음.
 유동성 버킷: L1 현금·예금·RP·국고·통안 / L2 7일 이내 만기 / L3 8~30일 / L4 30일 초과 / LU 만기 미상 신용물
   LU는 '만기가 길다'가 아니라 '만기를 모른다'이므로 따로 두고, LU 중 7일 내 만기 비율(0%·20%·50%) 민감도를 함께 낸다.
+지급기한: 환매대금은 청구일 기준 제2영업일 지급(신탁계약서 제23조⑦). 일시 청구(첫날 15% → T+2)와
+  균등 청구(5영업일 매일 3% → T+2~T+6)로 지급일까지 만기 도래분을 누적 비교한다.
+현금 환매 비중: 나머지는 바스켓(현물) 지급. 현물분이 모든 자산을 비례로 덜어 간다고 가정한다.
 
 산출: data/processed/stress_<date>.csv
 """
@@ -41,6 +44,19 @@ REDEEM_HYP = 0.15          # 가정 환매: 5영업일 15%
 FRN_RESET_DAYS = 91        # 변동금리채 금리 재설정 주기 근사
 LU_IN7_SENS = (0.0, 0.2, 0.5)  # 만기 미상분 중 7일 내 만기 비율 가정(민감도)
 LIQUID_TYPES = {"현금", "예금·RP", "국고·통안"}
+# 지급 일정: 환매대금은 청구일 기준 제2영업일 지급(KODEX 머니마켓액티브 신탁계약서 제23조⑦)
+PAY_LAG = 2
+KR_HOLIDAYS = pd.to_datetime(["2026-12-25", "2026-12-31", "2027-01-01"])  # 성탄절·연말휴장·신정
+EVEN_DAYS = 5              # 균등 청구: 5영업일 동안 매일 3%
+# 현금 환매 비중 민감도: 나머지는 바스켓(현물) 지급. 현물분은 모든 보유자산을 비례로 덜어낸다고 가정
+CASH_SHARE_SENS = (0.25, 0.5, 0.75, 1.0)
+
+
+def pay_offsets(asof, n_req):
+    """청구일 i(0=기준일)의 지급일까지 달력일수. 기준일 장마감 보유 기준, 지급일 이전 만기분만 쓸 수 있다."""
+    bd = pd.bdate_range(asof, periods=n_req + PAY_LAG + 5, freq="C", holidays=KR_HOLIDAYS)
+    t0 = pd.Timestamp(asof)
+    return [(bd[i + PAY_LAG] - t0).days for i in range(n_req)]
 
 
 def bucket(t, days, credit):
@@ -116,6 +132,8 @@ def main():
     dur = pd.read_csv(PROC / "duration.csv", dtype={"isu_cd": str}).set_index("isu_cd")
     aum = pd.read_csv(PROC / f"exposure_{a.date}.csv", dtype={"etf_cd": str}).set_index("etf_cd")["net_asset"]
 
+    offs = pay_offsets(a.date, EVEN_DAYS)
+    print("지급일까지 달력일수(청구일 T..T+4):", offs)
     rows = []
     for cd, g in h.groupby("etf_cd"):
         g = fund_view(g)
@@ -156,6 +174,18 @@ def main():
         else:
             r["lu_needed_15"] = (REDEEM_HYP - known7) / L["LU"]
             r["judge_15"] = "가정에 따라 달라짐(만기 확인 필요)"
+        # 2-b) 지급기한 반영(만기 미상분 0% 가정): 지급일까지 쓸 수 있는 자산 = L1 + 그날까지 만기 도래분
+        def avail_by(off):
+            return L["L1"] + g.loc[(g["bucket"] != "L1") & (g["days_f"] <= off), "w"].sum()
+        r["pay_front_days"] = offs[0]
+        r["avail_front"] = avail_by(offs[0])
+        r["cover_front15"] = r["avail_front"] / REDEEM_HYP          # 첫날 15% 일시 청구 → T+2 지급
+        ratios = [avail_by(o) / (REDEEM_HYP / EVEN_DAYS * (k + 1)) for k, o in enumerate(offs)]
+        k = int(np.argmin(ratios))
+        r["cover_even15"], r["even_bind_day"] = ratios[k], f"T+{k + PAY_LAG}"  # 매일 3% → 지급일별 누적 비교
+        # 2-c) 현금 환매 비중 민감도(7일 기준, 미상분 0%): 현물 지급분이 유동자산도 비례로 덜어 간다
+        for c in CASH_SHARE_SENS:
+            r[f"cover_cash{int(c*100)}"] = known7 * (1 - REDEEM_HYP * (1 - c)) / (c * REDEEM_HYP)
         # 3) 결합 시나리오: 충격 후 환매
         val = shocked(g)
         for tag, o in (("15", REDEEM_HYP), ("obs", obs5)):
@@ -179,6 +209,9 @@ def main():
             "cover_15_lu0", "cover_15_lu20", "cover_15_lu50", "loss_rate100", "loss_spr150",
             "sold_discounted_15", "sale_cost_15", "combined_15"]
     print(out[cols].head(20).round(4).to_string())
+    cols2 = ["isu_nm", "sub_category", "avail_front", "cover_front15", "cover_even15", "even_bind_day",
+             "cover_15_lu0"] + [f"cover_cash{int(c*100)}" for c in CASH_SHARE_SENS]
+    print(out[cols2].head(20).round(3).to_string())
 
 
 if __name__ == "__main__":
