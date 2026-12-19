@@ -200,10 +200,10 @@ if page == "개요":
          "금리 +100bp · 스프레드 +150bp · 15% 환매", None),
     ])
     finds = [
-        ("유출은 실제로 일어났다", "머니마켓 최대 상품의 상장좌수는 2025년 마지막 20거래일 동안 22.6% 줄었다. 같은 기준으로 2024년에는 27.8% 늘어, 연말 유출을 반복적 계절 현상으로 보기는 어렵다."),
+        ("유출은 실제로 일어났다", "머니마켓 최대 상품인 KODEX 머니마켓액티브의 상장좌수는 2025년 마지막 20거래일 동안 22.6% 줄었다. 같은 기준으로 2024년에는 27.8% 늘어, 연말 유출을 반복적 계절 현상으로 보기는 어렵다."),
         ("판정은 만기를 알 수 없는 자산에 좌우된다", "공시만으로 만기를 확인할 수 없는 신용물이 많아, 그중 7일 내 만기 비율 가정에 따라 15% 환매 충당 여부가 바뀐다. 유동성 점검 화면에서 직접 조정해 볼 수 있다."),
         ("평가손실이 작더라도 환매 대응 여력은 별도로 점검해야 한다", "금리·스프레드 충격과 15% 환매를 함께 가정해도 손실은 대부분 1% 안팎의 평가손실이다. 반면 만기 전 매각 없이 감당할 수 있는지는 상품별로 크게 갈린다."),
-        ("유출 후 잔존 포트폴리오의 집중도가 올라갔다", "2025년 말 유출 기간에 7일 내 확인 만기 자산은 9.0%에서 1.8%로 줄고, 상위 5개 발행사 비중은 17.5%에서 24.3%로, HHI는 164에서 229로 올랐다."),
+        ("유출 후 잔존 포트폴리오의 집중도가 올라갔다", "KODEX 머니마켓액티브는 2025년 말 유출 기간에 7일 내 확인 만기 자산이 9.0%에서 1.8%로 줄고, 상위 5개 발행사 비중은 17.5%에서 24.3%로, HHI는 164에서 229로 올랐다."),
     ]
     st.markdown('<div class="finds">' + "".join(
         f'<div class="find"><div class="n">관찰 {i}</div><h4>{h}</h4><p>{b}</p></div>' for i, (h, b) in enumerate(finds, 1))
@@ -271,12 +271,16 @@ elif page == "유동성 점검":
             sel = st.selectbox("상품", T.sort_values("aum", ascending=False)["isu_nm"].tolist(), key="liq_sel",
                                label_visibility="collapsed")
             s = T[T["isu_nm"] == sel].iloc[0]
-            tone = {"확인분만으로 충당": (GOOD, "#e7f7ea"), "가정에 따라 달라짐": ("#b54708", "#fef4e6"),
-                    "미상분 모두 넣어도 부족": (CRIT, "#fdecec")}[s["판정"]]
+            ok = s["cover"] >= 1
+            now = ("현재 가정에서 충당", GOOD, "#e7f7ea") if ok else ("현재 가정에서 부족", CRIT, "#fdecec")
+            robust = {"확인분만으로 충당": "만기 미상 자산의 만기와 관계없이 충당됩니다.",
+                      "가정에 따라 달라짐": "만기 미상 자산의 실제 만기에 따라 판정이 바뀔 수 있습니다.",
+                      "미상분 모두 넣어도 부족": "만기 미상 자산이 모두 7일 안에 만기가 와도 부족합니다."}[s["판정"]]
             st.markdown(
-                f'<div style="margin:6px 0 10px"><span class="pill" style="color:{tone[0]};background:{tone[1]}">{s["판정"]}</span></div>'
+                f'<div style="margin:6px 0 8px"><span class="pill" style="color:{now[1]};background:{now[2]}">{now[0]}</span></div>'
                 f'<div style="font-size:40px;font-weight:800;color:{NAVY};letter-spacing:-.02em">{s["cover"]:.2f}<span style="font-size:18px">배</span></div>'
-                f'<div class="cdesc">현재 가정에서의 충당비율</div>',
+                f'<div class="cdesc">현재 가정에서의 충당비율</div>'
+                f'<div class="note" style="margin:2px 0 4px"><b>{s["판정"]}</b> · {robust}</div>',
                 unsafe_allow_html=True)
             g = go.Figure()
             for lab, v, col in (("L1 현금·국고", s["L1"], NAVY), ("L2 7일 내 만기", s["L2"], BLUE),
@@ -295,7 +299,7 @@ elif page == "유동성 점검":
                         unsafe_allow_html=True)
             st.markdown(
                 f'<div class="note">참고(15% 환매·전액 현금·만기 미상 0% 고정): 첫날 일시 청구 T+1 지급 {s["cover_front15"]:.2f}배, '
-                f'5일 분산 청구 {s["cover_even15"]:.2f}배. 투자설명서상 환매자산은 청구 다음 영업일(T+1)에 지급됩니다. Repo 조달은 반영하지 않았습니다.</div>',
+                f'5일 분산 청구 {s["cover_even15"]:.2f}배. KODEX 머니마켓액티브 투자설명서의 지급 일정(청구 다음 영업일, T+1)을 모든 상품에 공통 적용했으며, 실제 지급 조건은 상품별로 다를 수 있습니다. Repo 조달은 반영하지 않았습니다.</div>',
                 unsafe_allow_html=True)
     with st.expander("표로 보기"):
         out = T[["isu_nm", "유형", "aum", "L1", "L2", "LU", "cover", "판정", "필요 최소 LU 만기 비중"]].sort_values("aum", ascending=False)
