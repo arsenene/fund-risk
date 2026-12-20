@@ -272,12 +272,12 @@ if page=="종합 현황":
     .queue span{grid-column:1}.queue em{grid-column:2;grid-row:2}.queue i{display:none}
     .queue div{grid-column:1/-1}.jobs{grid-template-columns:repeat(2,1fr)}.jobs a{font-size:13px;padding:12px}.jobs b{font-size:14px}}
     </style>""",unsafe_allow_html=True)
-    st.markdown(f"""<div class="desk"><small>정기 점검　{checks.prev_asof.max().replace('-','.')} → {checks['asof'].max().replace('-','.')}</small>
+    st.markdown(f"""<div class="desk"><small>단기자금 {checks.prev_asof.max().replace('-','.')} → {checks['asof'].max().replace('-','.')}　|　채권형 {bond.prev_asof.max().replace('-','.')} → {bond['asof'].max().replace('-','.')}</small>
     <h1>ETF 위험 점검·보고</h1><p>단기자금·채권형 ETF의 위험지표를 직전 기준일과 비교해 먼저 확인할 상품을 고르고, 원인을 추적해 보고자료를 만드는 도구입니다. 공시자료로 재구성한 모의 점검입니다.</p></div>""",unsafe_allow_html=True)
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
           ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'단기자금 {len(new)}건 · 채권형 {len(bond_new)}건(11.30 기준)',CRIT),
-          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','기존 초과 중 더 나빠진 항목',WARN),
-          ('신규 데이터 이상',f'{len(issues)}건','원자료 확인 후 재판정','#365477')])
+          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','단기자금 · 기존 초과 중 더 나빠진 항목',WARN),
+          ('신규 데이터 이상',f'{len(issues)}건','단기자금 · 원자료 확인 후 재판정','#365477')])
     with card():
         ctitle('오늘 먼저 확인할 항목','무엇이 바뀌었고 다음에 무엇을 확인할지 함께 적었습니다. 항목을 누르면 원인 발행사와 편입 내역으로 이동합니다.')
         queue=[]
@@ -562,7 +562,7 @@ elif page == "위기상황 테스트":
                          hide_index=True, width="stretch")
 
 elif page == "정기 보고":
-    phead("위험 모니터링","정기 위험 보고자료","운용사와 상품을 선택하면 주요 변화와 확인 사항을 정리합니다.")
+    phead("위험 모니터링","단기자금 ETF 정기 위험 보고자료","단기자금 ETF 47종의 주요 위험지표 변화와 추가 확인 사항을 운용사·상품별로 정리합니다. 채권형 점검 결과는 정기 점검 → 채권형 점검표에서 확인합니다.")
     reports.report(card,ctitle,kpis)
 elif page == "정기 점검":
     view=st.radio("정기 점검 보기",["단기자금 점검표","채권형 점검표","위험 노출·한도"],horizontal=True,index=1 if mode=="bond" else int(q=="4" and mode!="monitor")*2,label_visibility="collapsed")
