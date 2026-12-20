@@ -275,7 +275,7 @@ if page=="종합 현황":
     st.markdown(f"""<div class="desk"><small>단기자금 {checks.prev_asof.max().replace('-','.')} → {checks['asof'].max().replace('-','.')}　|　채권형 {bond.prev_asof.max().replace('-','.')} → {bond['asof'].max().replace('-','.')}</small>
     <h1>ETF 위험 점검·보고</h1><p>단기자금·채권형 ETF의 위험지표를 직전 기준일과 비교해 먼저 확인할 상품을 고르고, 원인을 추적해 보고자료를 만드는 도구입니다. 공시자료로 재구성한 모의 점검입니다.</p></div>""",unsafe_allow_html=True)
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
-          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'단기자금 {len(new)}건 · 채권형 {len(bond_new)}건(11.30 기준)',CRIT),
+          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
           ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','단기자금 · 기존 초과 중 더 나빠진 항목',WARN),
           ('신규 데이터 이상',f'{len(issues)}건','단기자금 · 원자료 확인 후 재판정','#365477')])
     with card():
@@ -317,7 +317,7 @@ if page=="종합 현황":
            ('채권형은 지수와 다르게 운용되나?','정기 점검 · 채권형 점검표','?p=4&mode=bond')]
     links=''.join(f'<a target="_self" href="{escape(u)}"><b>{q_} →</b>{d}</a>' for q_,d,u in items)
     st.markdown('<div class="jobs">'+links+'</div>',unsafe_allow_html=True)
-    st.caption('공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 유출 경보는 2026.11.30까지의 시세를 사용합니다.')
+    st.caption('공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 시세는 2026.12.17까지 사용합니다.')
 
 elif page == "유동성 점검":
     phead("유동성 위험", "환매 가정별 자금 충당 여부",
@@ -638,7 +638,7 @@ with st.expander("계산 기준과 용어"):
 - **충당비율**은 기한 내 가용자산을 현금 지급 필요액으로 나눈 값입니다. 1배 미만은 모형상 추가 재원이 필요하다는 뜻입니다.
 - **L1** 현금·예금·RP·국고·통안 / **L2** 7일 이내 만기 / **L3** 8~30일 / **L4** 30일 초과 / **LU** 만기 미상 신용물·특수채
 - **현물 환매**는 바스켓 지급분만큼 모든 자산이 비례해 감소한다고 가정했습니다. 실제 지급 방식은 상품과 청구 조건에 따라 다릅니다.
-- **관측 구간** 일별 시세 2020.01~2026.11, 구성 기준 2026.12.17. 순자산 비교는 2026.11.30 기준입니다.
+- **관측 구간** 일별 시세 2020.01~2026.12.17, 구성 기준 2026.12.17. 순자산 비교는 2026.11.30 기준입니다.
 - **1bp**는 0.01%p입니다. 시나리오 손실은 실제 발생한 손실이나 미래 손실 예상치가 아닙니다.
 """)
 st.markdown(f'<div class="foot">공시 자료(KRX 구성종목·일별 시세, 한국은행 ECOS)로 재구성한 외부 추정이며 운용사 내부 자료와 다를 수 있습니다. '

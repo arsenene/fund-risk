@@ -4,7 +4,7 @@ NAV 일수익률 = a + b_rate·Δ금리(%p) + b_spr·Δ(AA-국고3년, %p) + e
   - 금리는 국고 1/3/5/10/30년·통안91일·CD91 중 단일회귀 R² 최고 만기 선택
   - 분배락 등 이상치: 1차 회귀 잔차가 -4σ 미만인 날 제외 후 재추정 (분배 데이터 없음 → 근사)
   - 듀레이션 = -b_rate × 100, 스프레드 듀레이션 = -b_spr × 100
-  - 기간: 2025-01-02 ~ 2026-11-30, 관측 250일 이상 ETF
+  - 기간: 2025-01-02 ~ 2026-12-17, 관측 250일 이상 ETF
 산출: data/processed/duration.csv
 """
 import sys
@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from q import query  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "processed"
-START, END = "2025-01-02", "2026-11-30"
+START, END = "2025-01-02", "2026-12-17"
 TENORS = ["msb91", "cd91", "ktb1y", "ktb3y", "ktb5y", "ktb10y", "ktb30y"]
 
 

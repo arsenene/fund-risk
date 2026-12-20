@@ -1,6 +1,6 @@
 """시장위험: 1일 99% 역사적 VaR와 백테스트.
 
-- 수익률: NAV 일변동률(2020-01-02 ~ 2026-11-30), 상품별
+- 수익률: NAV 일변동률(2020-01-02 ~ 2026-12-17), 상품별
 - 분배락 추정 제외: 분배금 자료가 없어, 금리 요인으로 설명되지 않는 급락일을 분배락으로 추정해 제외한다.
   그날 이전 250개 관측(앞서 분배락으로 본 날 제외)으로 NAV 수익률 = a + Σ b·Δ금리(CD91, 국고 3·10·30년,
   AA−국고3년, CP91−CD91) + e 를 추정하고, 그날의 잔차가 직전 잔차의 강건 표준편차(MAD×1.4826)의 −5배 미만이면서
@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from q import query  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "processed"
-END = "2026-11-30"
+END = "2026-12-17"
 WIN, Q = 250, 0.01
 RATES = ["cd91", "ktb3y", "ktb10y", "ktb30y", "spr", "cpcd"]
 DIST_K, DIST_FLOOR = 5.0, -0.001

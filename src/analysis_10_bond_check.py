@@ -1,7 +1,7 @@
 """채권형 ETF 정기 점검: 기초지수 대비 듀레이션 차이·초과수익률·추적오차와 VaR 백테스트를 모의 한도로 판정.
 
 단기자금형 정기 점검(monitor.py)과 같은 열 구조로 data/processed/monitor/bond_check.csv를 만든다.
-기준일 2026-11-30, 비교 기준일 2026-10-30(직전 월말). 각 지표는 기준일까지 직전 250개 관측으로 계산한다.
+기준일 2026-12-17, 비교 기준일 2026-11-30(단기자금 정기 점검과 같은 기간). 각 지표는 기준일까지 직전 250개 관측으로 계산한다.
 
 - 듀레이션 차이: 같은 기간 ETF 총수익률과 기초지수 수익률을 각각 국고 3·5·10년 평균 금리 변화에 회귀해 구한
   실증 듀레이션의 차이(년). 운용역이 기초지수보다 금리 위험을 얼마나 더(덜) 지고 있는지 본다.
@@ -22,7 +22,7 @@ from q import query  # noqa: E402
 
 PROC = ROOT / "data" / "processed"
 OUT = PROC / "monitor"
-CUR, PREV = "2026-11-30", "2026-10-30"
+CUR, PREV = "2026-12-17", "2026-11-30"
 WIN = 250
 # metric, label, unit, direction, warn, limit, 적용 범위, 설명
 CONFIG = [
@@ -85,7 +85,7 @@ def main():
     rt["bas_dd"] = pd.to_datetime(rt["bas_dd"])
     lvl = rt.pivot(index="bas_dd", columns="series", values="v").sort_index().ffill().mean(axis=1).diff()
 
-    univ = vs[(vs.category == "채권") & (vs.last_date >= "2026-11-27")]
+    univ = vs[(vs.category == "채권") & (vs.last_date >= "2026-12-15")]
     idx = bs.drop_duplicates("isu_cd").set_index("isu_cd")[["idx_nm", "idx_type"]]
     rows = []
     for _, p in univ.iterrows():

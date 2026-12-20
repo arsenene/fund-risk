@@ -32,7 +32,7 @@ def fmt(v,unit='pct',sign=False):
 
 def table(d,colors=()):
     def paint(v):
-        color={'초과':RED,'주의':GOLD,'경보':RED,'신규 초과':RED,'초과 악화':RED,'신규 주의':GOLD,'해소':TEAL,'초과 개선':TEAL}.get(v,SLATE if v in BAD else None)
+        color={'초과':RED,'주의':GOLD,'경보':RED,'신규 초과':RED,'초과 악화':RED,'신규 주의':GOLD,'해소':TEAL,'주의 해소':TEAL,'초과 개선':TEAL}.get(v,SLATE if v in BAD else None)
         return f'color:{color};font-weight:bold;background-color:{color}11' if color else ''
     st.dataframe(d.style.map(paint,subset=list(colors)) if colors else d, hide_index=True,width='stretch',height=min(386,38+35*len(d)))
 
@@ -59,7 +59,7 @@ def review(card,ctitle,kpis,go_to):
     s['change']=s.change.fillna('비교 불가')
     s.loc[s.metric.eq('liab_w'),'value']=s.loc[s.metric.eq('liab_w'),'value'].abs()
     s.loc[s.status.eq('해당없음'),'change']='해당없음'
-    order=['신규 초과','초과 악화','신규 주의','신규 이상','초과 개선','해소','유지']
+    order=['신규 초과','초과 악화','신규 주의','신규 이상','초과 개선','해소','주의 해소','유지']
     s['priority']=s.change.map({v:i for i,v in enumerate(order)}).fillna(9)
     s=s.sort_values(['priority','isu_nm']).reset_index(drop=True)
     from report_views import manager
@@ -86,7 +86,7 @@ def review(card,ctitle,kpis,go_to):
     with card():
         ctitle('점검 대상 선별','신규 이상은 직전 대비 새로 감지한 데이터 문제입니다. 자료 확인에는 기존 데이터 부족과 판단 보류도 포함합니다.')
         mode=st.radio('표시 범위',['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],horizontal=True,index=0 if s.change.isin(['신규 초과','신규 이상']).any() else 5,key='monitor_view_'+st.session_state.monitor_manager+cat+selected+metric)
-        masks=[s.change.isin(['신규 초과','신규 이상']),s.change.isin(['초과 악화','신규 주의']),s.status.eq('초과') & s.prev_status.eq('초과'),s.change.isin(['초과 개선','해소']),s.status.isin(BAD),s.status.notna()]
+        masks=[s.change.isin(['신규 초과','신규 이상']),s.change.isin(['초과 악화','신규 주의']),s.status.eq('초과') & s.prev_status.eq('초과'),s.change.isin(['초과 개선','해소','주의 해소']),s.status.isin(BAD),s.status.notna()]
         x=s[dict(zip(['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],masks))[mode]]
         if x.empty:
             st.info('선택한 조건에 해당하는 항목이 없습니다.')

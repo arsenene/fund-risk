@@ -23,7 +23,7 @@ PROC = ROOT / "data" / "processed"
 IDX = ROOT / "data" / "raw" / "krx_idx"
 GAP = -0.001
 GAP_K = 6
-PERIODS = {"최근 12개월(2025.12~2026.11)": ("2025-12-01", "2026-11-30"),
+PERIODS = {"최근 1년(2025.12.18~2026.12.17)": ("2025-12-18", "2026-12-17"),
            "2022 신용경색(2022.09~11)": ("2022-09-01", "2022-11-30")}
 
 
@@ -50,7 +50,7 @@ def main():
     ix["idx"] = pd.to_numeric(ix["idx"].astype(str).str.replace(",", ""), errors="coerce")
     ix = ix[ix["idx"] > 0]
     ix["bas_dd"] = pd.to_datetime(ix["bas_dd"])
-    nav = query("select bas_dd, isu_cd, nav::float nav from etf_daily where nav > 0 and bas_dd >= '2022-06-01' and bas_dd <= '2026-11-30'")
+    nav = query("select bas_dd, isu_cd, nav::float nav from etf_daily where nav > 0 and bas_dd >= '2022-06-01' and bas_dd <= '2026-12-17'")
     nav["bas_dd"] = pd.to_datetime(nav["bas_dd"])
     cd = query("select bas_dd, value::float v from rate where series = 'cd91'")
     cd["bas_dd"] = pd.to_datetime(cd["bas_dd"])

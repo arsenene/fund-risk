@@ -10,7 +10,7 @@ def pct(v, sign=False, unit='%'):
 
 
 GROUP = {'CD금리': '금리연동형', 'KOFR': '금리연동형', '단기채': '단기채형', '머니마켓': '머니마켓형'}
-PERIODS = ['최근 12개월(2025.12~2026.11)', '2022 신용경색(2022.09~11)']
+PERIODS = ['최근 1년(2025.12.18~2026.12.17)', '2022 신용경색(2022.09~11)']
 
 
 @st.cache_data(show_spinner=False)
@@ -71,7 +71,7 @@ def bench(csv, card, ctitle, kpis, style, chart):
         code = st.selectbox('ETF', list(opts), format_func=opts.get, key='bench_etf',
                             index=list(opts).index('273130') if '273130' in opts else 0)
         row = tr[tr.isu_cd == code].iloc[0]
-        a, b = ('2022-09-01', '2022-11-30') if period.startswith('2022') else ('2025-12-01', '2026-11-30')
+        a, b = ('2022-09-01', '2022-11-30') if period.startswith('2022') else ('2025-12-18', '2026-12-17')
         d = csv('bench_daily.csv')
         x = d[(d.isu_cd == code) & d.bas_dd.between(a, b)].sort_values('bas_dd')
         fig = go.Figure()
@@ -88,13 +88,13 @@ def bench(csv, card, ctitle, kpis, style, chart):
         chart(fig)
         st.write(f"**{row.idx_nm}** 대비 초과수익률 {row.excess:+.2%} · 추적오차 {row.te:.2%} · 최대낙폭 {row.mdd:.2%}(지수 {row.mdd_idx:.2%}) · 분배락일 {int(row.dist_days)}일")
     st.info(f'KRX가 공시하는 기초지수 종가와 NAV를 비교했습니다. 분배금 원자료가 없어, 총수익지수 추종 상품은 NAV가 지수보다 0.1% 넘게, 그리고 평소 추적 차이(직전 120일)의 6배 넘게 떨어진 날을 분배락일로 보고 그날 수익률을 지수 수익률로 바꿨습니다. '
-            f'이 기간 VaR 분석의 금리 모형이 추정한 분배락 {int(tr.dist_model_days.sum())}건(상품×일) 중 {int(tr.dist_both.sum())}건이 기초지수 비교에서도 탐지됐고, 기초지수 비교에서만 {int(tr.dist_days.sum()-tr.dist_both.sum())}건이 추가로 탐지됐습니다. 두 방법 모두 추정이며 실제 분배금 공시와 대조한 것은 아닙니다.')
+            f'이 기간 VaR 분석의 금리 모형이 추정한 분배락 {int(tr.dist_model_days.sum())}건(상품×일) 중 {int(tr.dist_both.sum())}건이 기초지수 비교에서도 탐지됐고{f"(나머지 {int(tr.dist_model_days.sum()-tr.dist_both.sum())}건은 기초지수도 함께 떨어진 날이어서, 금리 모형이 실제 손실을 분배락으로 잘못 뺀 것으로 봅니다)" if tr.dist_model_days.sum()>tr.dist_both.sum() else ""}, 기초지수 비교에서만 {int(tr.dist_days.sum()-tr.dist_both.sum())}건이 추가로 탐지됐습니다. 두 방법 모두 추정이며 실제 분배금 공시와 대조한 것은 아닙니다.')
 
 
 def attrib(csv, card, ctitle, kpis, style, chart):
     pe = csv('attrib_periods.csv').copy()
     pe['group'] = pe.sub_category.map(GROUP).fillna('채권형')
-    period = st.radio('기간', ['2022 신용경색(2022.09~11)', '최근 12개월(2025.12~2026.11)'], horizontal=True, key='attr_period')
+    period = st.radio('기간', ['2022 신용경색(2022.09~11)', '최근 1년(2025.12.18~2026.12.17)'], horizontal=True, key='attr_period')
     p = pe[pe.period == period].copy()
     p['pre'] = p.ret_sum - p.dist
     credit = p[(p.group == '채권형') & ~p.gov_only]

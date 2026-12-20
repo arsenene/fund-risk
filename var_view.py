@@ -14,12 +14,12 @@ def show(proc,card,ctitle,kpis,style,chart):
     v=csv('var_summary.csv').copy()
     daily=csv('var_daily.csv')
     v['group']=v.sub_category.fillna('채권형').replace({'CD금리':'금리연동형','KOFR':'금리연동형','단기채':'단기채형','머니마켓':'머니마켓형'})
-    active=v[v.last_date>='2026-11-27']
+    active=v[v.last_date>='2026-12-15']
     rate=v.exc_all.sum()/v.test_days.sum()
     short=active.zone_250.eq('관측 부족')
     yellow=active.zone_250.eq('황색')
     red=active.zone_250.eq('적색')
-    kpis([('최근 관측 상품',f'{len(active)}종','11월 27일 이후 관측','#266ba9'),
+    kpis([('최근 관측 상품',f'{len(active)}종','12월 15일 이후 관측','#266ba9'),
           ('전 기간 초과율',f'{rate:.2%}',f'{len(v)}종 · 관측일 합산','#306788'),
           ('황색 구간',f'{yellow.sum()}종','최근 최대 250일 · 5~9회','#c27712'),
           ('적색 구간',f'{red.sum()}종','최근 최대 250일 · 10회 이상','#be4141')])
@@ -33,7 +33,7 @@ def show(proc,card,ctitle,kpis,style,chart):
             t=a[a.zone_250.ne('관측 부족')]
             rows.append([label,len(a),f'{a.var99_last.median():.3%}',f'{a.var99_last.max():.3%}',f'{a.cvar99_last.median():.3%}',f'{int(a.var99_last.eq(0).sum())}/{len(a)}',f'{b.exc_all.sum()/b.test_days.sum():.2%}',f'{b.exc_all_noexcl.sum()/b.test_days_noexcl.sum():.2%}',f'{int(t.exc_250.ge(5).sum())}/{len(t)}'])
         st.dataframe(pd.DataFrame(rows,columns=['상품군','최근 관측','VaR 중앙값','최대','CVaR 중앙값','VaR 0','전 기간 초과율','분배락 포함 시','최근 250일 5회 이상']),hide_index=True,width='stretch')
-        st.caption('전 기간 초과율은 관측 종료 상품까지 포함한 141종 합산이며, 99% VaR의 기대 초과율은 1%입니다. 5회 이상 열의 분모는 최근 250일 검증일이 다 찬 상품입니다.')
+        st.caption('전 기간 초과율은 관측 종료 상품까지 포함한 143종 합산이며, 99% VaR의 기대 초과율은 1%입니다. 5회 이상 열의 분모는 최근 250일 검증일이 다 찬 상품입니다.')
     with card():
         ctitle('상품별 백테스트','파란 선 아래로 수익률이 내려간 날을 초과로 집계합니다. 분배락 추정일은 제외합니다.')
         l,r=st.columns([1,2])
@@ -71,11 +71,11 @@ def show(proc,card,ctitle,kpis,style,chart):
 
 def dv01(proc,card,ctitle,v):
     d=pd.read_csv(proc/'duration.csv',dtype={'isu_cd':str})
-    d=d[d.isu_cd.isin(v[v.last_date>='2026-11-27'].isu_cd)].copy()
+    d=d[d.isu_cd.isin(v[v.last_date>='2026-12-15'].isu_cd)].copy()
     d['group']=d.sub_category.fillna('채권형').replace({'CD금리':'금리연동형','KOFR':'금리연동형','단기채':'단기채형','머니마켓':'머니마켓형'})
     d['dv01']=d.dur_level*d.aum_last*1e-4/1e8   # 억원
     with card():
-        ctitle('금리 민감도: 실증 듀레이션과 DV01','듀레이션은 NAV 일수익률을 국고 3·5·10년 평균 금리 변화에 회귀해 구한 값(2025.01~2026.11)입니다. DV01은 금리가 1bp 오를 때 순자산 기준 예상 손실(듀레이션 × 순자산 × 0.01%)입니다.')
+        ctitle('금리 민감도: 실증 듀레이션과 DV01','듀레이션은 NAV 일수익률을 국고 3·5·10년 평균 금리 변화에 회귀해 구한 값(2025.01~2026.12.17)입니다. DV01은 금리가 1bp 오를 때 순자산 기준 예상 손실(듀레이션 × 순자산 × 0.01%)입니다.')
         rows=[]
         for g in ['머니마켓형','금리연동형','단기채형','채권형']:
             a=d[d.group==g]

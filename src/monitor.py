@@ -76,6 +76,8 @@ def change(st, pst, v, pv, direction, unit="ratio"):
         return "해소"
     if st == "주의" and pst == "정상":
         return "신규 주의"
+    if st == "정상" and pst == "주의":
+        return "주의 해소"
     return "유지"
 
 

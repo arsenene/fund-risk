@@ -45,8 +45,10 @@ def show(card, ctitle, kpis, go_to=None):
         rank = flagged.assign(o=flagged.status.map(order)).groupby('isu_nm').o.min()
         names = list(rank.sort_values().index) + sorted(set(s.isu_nm) - set(rank.index))
         default = 'KODEX 국고채30년액티브' if 'KODEX 국고채30년액티브' in names else names[0]
-        mode = st.radio('표시 범위', ['초과·주의', '전체'], horizontal=True, key='bond_mode')
-        x = flagged if mode == '초과·주의' else s
+        mode = st.radio('표시 범위', ['초과·주의', '직전 대비 변화', '전체'], horizontal=True, key='bond_mode')
+        x = {'초과·주의': flagged, '직전 대비 변화': s[~s.change.isin(['유지', '비교불가'])]}.get(mode, s)
+        if mode == '직전 대비 변화' and x.empty:
+            st.caption('직전 기준일 대비 판정이 바뀐 지표가 없습니다.')
         x = x.assign(o=x.status.map(order).fillna(9)).sort_values(['o', 'metric', 'isu_nm'])
         disp = pd.DataFrame({'상품': x.isu_nm, '점검 지표': x.label, '현재 판정': x.status, '변화': x.change,
                              '직전': [fmt(v, u) if u != 'count' else ('—' if pd.isna(v) else f'{int(v)}회') for v, u in zip(x.prev_value, x.unit)],
