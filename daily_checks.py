@@ -63,35 +63,38 @@ def review(card,ctitle,kpis,go_to):
     s['priority']=s.change.map({v:i for i,v in enumerate(order)}).fillna(9)
     s=s.sort_values(['priority','isu_nm']).reset_index(drop=True)
     from report_views import manager
-    s=manager(s,"monitor_manager")
-    left,right=st.columns(2)
-    cat=left.selectbox('상품 유형',['전체']+sorted(s.sub_category.dropna().unique()),key='monitor_category_'+st.session_state.monitor_manager)
-    if cat!='전체':s=s[s.sub_category==cat]
     target=st.query_params.get('etf','')
-    products=['전체']+list(s.isu_nm.unique())
-    prior_name=s.loc[s.etf_cd==target,'isu_nm']
-    selected=st.selectbox('상품 선택',products,index=products.index(prior_name.iloc[0]) if len(prior_name) else 0,key='check_product_'+st.session_state.monitor_manager+cat+target)
-    if selected!='전체':s=s[s.isu_nm==selected]
-    metrics=['전체']+sorted(s.label.unique())
-    focused=s[(s.etf_cd==target)&(s.metric==st.query_params.get('metric',''))]
-    metric=right.selectbox('점검 지표',metrics,index=metrics.index(focused.label.iloc[0]) if len(focused) else 0,key='monitor_metric_'+st.session_state.monitor_manager+cat+selected)
-    if metric!='전체':s=s[s.label==metric]
+    with st.expander('조건 선택 · 운용사·상품 유형·상품·점검 지표',expanded=bool(target)):
+        s=manager(s,"monitor_manager")
+        left,right=st.columns(2)
+        cat=left.selectbox('상품 유형',['전체']+sorted(s.sub_category.dropna().unique()),key='monitor_category_'+st.session_state.monitor_manager)
+        if cat!='전체':s=s[s.sub_category==cat]
+        products=['전체']+list(s.isu_nm.unique())
+        prior_name=s.loc[s.etf_cd==target,'isu_nm']
+        selected=st.selectbox('상품 선택',products,index=products.index(prior_name.iloc[0]) if len(prior_name) else 0,key='check_product_'+st.session_state.monitor_manager+cat+target)
+        if selected!='전체':s=s[s.isu_nm==selected]
+        metrics=['전체']+sorted(s.label.unique())
+        focused=s[(s.etf_cd==target)&(s.metric==st.query_params.get('metric',''))]
+        metric=right.selectbox('점검 지표',metrics,index=metrics.index(focused.label.iloc[0]) if len(focused) else 0,key='monitor_metric_'+st.session_state.monitor_manager+cat+selected)
+        if metric!='전체':s=s[s.label==metric]
+    applied=[v for v in [st.session_state.monitor_manager,cat,selected,metric] if v!='전체']
+    if applied:st.caption('적용 조건: '+' · '.join(applied))
     kpis([(title,f'{s.change.eq(key).sum()}건',hint,color) for title,key,hint,color in [
         ('신규 초과','신규 초과','모의 한도 기준',RED),('초과 악화','초과 악화','기존 초과 중 악화',GOLD),
-        ('신규 이상','신규 이상','자료 확인 필요',SLATE),('초과 해소','해소','주의로 완화 포함',TEAL)]])
+        ('신규 데이터 이상','신규 이상','원자료 확인 필요',SLATE),('초과 해소','해소','주의로 완화 포함',TEAL)]])
     flagged=s[s['검증'] & s.change.eq('신규 초과')]
     if len(flagged):
         st.warning(f"신규 초과 중 {len(flagged)}건은 신규 데이터 이상이 동반됐습니다. 원자료 확인 후 해석하세요.")
     st.caption('기존 초과 항목의 변동 폭이 비중 0.5%p, 잔존일수 5일, 충당비율 0.05배 미만이면 유지로 표시합니다.')
     with card():
-        ctitle('점검 대상 선별','신규 이상은 직전 대비 새로 감지한 데이터 문제입니다. 자료 확인에는 기존 데이터 부족과 판단 보류도 포함합니다.')
+        ctitle('점검 대상 선별','신규 데이터 이상은 직전 대비 새로 감지한 데이터 문제입니다. 자료 확인에는 기존 데이터 부족과 판단 보류도 포함합니다.')
         mode=st.radio('표시 범위',['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],horizontal=True,index=0 if s.change.isin(['신규 초과','신규 이상']).any() else 5,key='monitor_view_'+st.session_state.monitor_manager+cat+selected+metric)
         masks=[s.change.isin(['신규 초과','신규 이상']),s.change.isin(['초과 악화','신규 주의']),s.status.eq('초과') & s.prev_status.eq('초과'),s.change.isin(['초과 개선','해소','주의 해소']),s.status.isin(BAD),s.status.notna()]
         x=s[dict(zip(['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],masks))[mode]]
         if x.empty:
             st.info('선택한 조건에 해당하는 항목이 없습니다.')
         else:
-            display=pd.DataFrame({'상품':x.isu_nm,'변화':x.change.where(~x['검증'],x.change+' · 자료 확인'),'현재 판정':x.status,'점검 지표':x.label})
+            display=pd.DataFrame({'상품':x.isu_nm,'변화':x.change.replace({'신규 이상':'신규 데이터 이상'}).where(~x['검증'],x.change+' · 자료 확인'),'현재 판정':x.status,'점검 지표':x.label})
             for key,label in [('prev_value','직전'),('value','현재'),('warn','경보선'),('limit','모의 한도')]:
                 display[label]=[fmt(v,units.get(m)) for v,m in zip(x[key],x.metric)]
             table(display,['현재 판정','변화'])

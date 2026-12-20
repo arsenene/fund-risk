@@ -15,12 +15,13 @@ def show(proc,card,ctitle,kpis,style,chart):
     daily=csv('var_daily.csv')
     v['group']=v.sub_category.fillna('채권형').replace({'CD금리':'금리연동형','KOFR':'금리연동형','단기채':'단기채형','머니마켓':'머니마켓형'})
     active=v[v.last_date>='2026-12-15']
-    rate=v.exc_all.sum()/v.test_days.sum()
+    vb=v[v.group=='채권형']
+    rate=vb.exc_all.sum()/vb.test_days.sum()
     short=active.zone_250.eq('관측 부족')
     yellow=active.zone_250.eq('황색')
     red=active.zone_250.eq('적색')
     kpis([('최근 관측 상품',f'{len(active)}종','12월 15일 이후 관측','#266ba9'),
-          ('전 기간 초과율',f'{rate:.2%}',f'{len(v)}종 · 관측일 합산','#306788'),
+          ('채권형 전 기간 초과율',f'{rate:.2%}',f'{len(vb)}종 합산 · 기대 1%','#306788'),
           ('황색 구간',f'{yellow.sum()}종','최근 최대 250일 · 5~9회','#c27712'),
           ('적색 구간',f'{red.sum()}종','최근 최대 250일 · 10회 이상','#be4141')])
     st.caption(f'최근 관측 상품 중 {short.sum()}종은 최근 검증일이 250일 미만이라 구간을 매기지 않았습니다(관측 부족). 구간은 바젤 신호등 기준을 빌린 모의 기준입니다.')
@@ -33,7 +34,7 @@ def show(proc,card,ctitle,kpis,style,chart):
             t=a[a.zone_250.ne('관측 부족')]
             rows.append([label,len(a),f'{a.var99_last.median():.3%}',f'{a.var99_last.max():.3%}',f'{a.cvar99_last.median():.3%}',f'{int(a.var99_last.eq(0).sum())}/{len(a)}',f'{b.exc_all.sum()/b.test_days.sum():.2%}',f'{b.exc_all_noexcl.sum()/b.test_days_noexcl.sum():.2%}',f'{int(t.exc_250.ge(5).sum())}/{len(t)}'])
         st.dataframe(pd.DataFrame(rows,columns=['상품군','최근 관측','VaR 중앙값','최대','CVaR 중앙값','VaR 0','전 기간 초과율','분배락 포함 시','최근 250일 5회 이상']),hide_index=True,width='stretch')
-        st.caption('전 기간 초과율은 관측 종료 상품까지 포함한 143종 합산이며, 99% VaR의 기대 초과율은 1%입니다.')
+        st.caption(f'전 기간 초과율은 관측 종료 상품까지 포함한 상품군별 합산이며(전체 {len(v)}종), 99% VaR의 기대 초과율은 1%입니다.')
     with card():
         ctitle('상품별 백테스트','파란 선 아래로 수익률이 내려간 날을 초과로 집계합니다. 분배락 추정일은 제외합니다.')
         l,r=st.columns([1,2])
