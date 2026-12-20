@@ -38,10 +38,13 @@ def show(proc,card,ctitle,kpis,style,chart):
     with card():
         ctitle('상품별 백테스트','파란 선 아래로 수익률이 내려간 날을 초과로 집계합니다. 분배락 추정일은 제외합니다.')
         l,r=st.columns([1,2])
+        target=st.query_params.get('etf','')
+        target=target if target in set(v.isu_cd) else ''
         group=l.selectbox('상품군',['전체']+list(dict.fromkeys(v.group)))
         choices=v if group=='전체' else v[v.group==group]
         opts=choices.set_index('isu_cd').isu_nm.to_dict()
-        code=r.selectbox('ETF',list(opts),format_func=opts.get,index=list(opts).index('214980') if '214980' in opts else 0,key='var_'+group)
+        first=target if target in opts else '214980'
+        code=r.selectbox('ETF',list(opts),format_func=opts.get,index=list(opts).index(first) if first in opts else 0,key='var_'+group+target)
         row=choices[choices.isu_cd==code].iloc[0]
         st.write(f"**{row.last_date} 적용 VaR {row.var99_last:.3%} · CVaR {row.cvar99_last:.3%}**　·　추정일 포함 시 {row.var99_last_noexcl:.3%}　·　최근 {int(row.test_days_250)}일 중 {int(row.exc_250)}회 초과 ({row.zone_250})")
         x=daily[daily.isu_cd==code].sort_values('bas_dd')

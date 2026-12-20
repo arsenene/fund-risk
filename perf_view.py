@@ -68,8 +68,12 @@ def bench(csv, card, ctitle, kpis, style, chart):
         opts = tr.sort_values('aum_last', ascending=False).set_index('isu_cd').isu_nm.to_dict()
         if not opts:
             return
-        code = st.selectbox('ETF', list(opts), format_func=opts.get, key='bench_etf',
-                            index=list(opts).index('273130') if '273130' in opts else 0)
+        target = st.query_params.get('etf', '')
+        if target and target not in opts:
+            st.caption('선택한 상품은 기초지수가 총수익지수가 아니어서 이 비교 대상에서 제외됩니다.')
+        first = target if target in opts else '273130'
+        code = st.selectbox('ETF', list(opts), format_func=opts.get, key='bench_etf' + (target if target in opts else ''),
+                            index=list(opts).index(first) if first in opts else 0)
         row = tr[tr.isu_cd == code].iloc[0]
         a, b = ('2022-09-01', '2022-11-30') if period.startswith('2022') else ('2025-12-18', '2026-12-17')
         d = csv('bench_daily.csv')

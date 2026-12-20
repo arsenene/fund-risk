@@ -303,7 +303,7 @@ if page=="종합 현황":
     if (both_b==2).any():
         nm=both_b[both_b==2].index[0]; r=bond[bond.isu_nm==nm].set_index('metric')
         finds.append(('기초지수보다 금리 위험을 더 지고 있나?','?p=4&mode=bond',monitor_ui.fmt(r.at['dur_gap','value'],'years',True),f'{escape(nm)}의 기초지수 대비 듀레이션 차이',
-                      f'기초지수보다 듀레이션이 길었고, 최근 250거래일 성과는 {abs(r.at["excess_250","value"])*100:.2f}%p {"낮았" if r.at["excess_250","value"]<0 else "높았"}습니다.',
+                      f'기초지수보다 듀레이션이 {"길었" if r.at["dur_gap","value"]>0 else "짧았"}고, 최근 250거래일 성과는 {abs(r.at["excess_250","value"])*100:.2f}%p {"낮았" if r.at["excess_250","value"]<0 else "높았"}습니다.',
                       f'채권형 {bond.etf_cd.nunique()}종 중 두 지표 모두 모의 한도 초과 · 실증 듀레이션(회귀 추정)','채권형 점검표'))
     ok7=S[S.cover_15_lu0>=1]; gap1=ok7[ok7.cover_front15<1]
     finds.append(('환매대금을 제때 지급할 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
@@ -337,7 +337,7 @@ if page=="종합 현황":
             nm=b.index[0]; r=bond_over[bond_over.isu_nm==nm]
             g=r[r.metric=='dur_gap']
             url=escape('?'+urlencode(dict(p=4,mode='bond')))
-            queue.append(f'<a href="{url}" target="_self"><span>채권형 초과</span><b>{escape(nm)}</b><div>기초지수보다 금리 위험을 더 지고 성과가 뒤처졌습니다({len(r)}개 지표)<small>다음 조치: 듀레이션 운용 범위와 부진 사유 확인</small></div><em>{"듀레이션 차이 "+monitor_ui.fmt(g.value.iat[0],"years",True) if len(g) else ""}</em><i>›</i></a>')
+            queue.append(f'<a href="{url}" target="_self"><span>채권형 초과</span><b>{escape(nm)}</b><div>{"기초지수보다 금리 위험을 더 지고" if (len(g) and g.value.iat[0]>0) else "듀레이션 차이와"} 성과 지표가 모의 한도를 넘었습니다({len(r)}개 지표)<small>다음 조치: 듀레이션 운용 범위와 부진 사유 확인</small></div><em>{"듀레이션 차이 "+monitor_ui.fmt(g.value.iat[0],"years",True) if len(g) else ""}</em><i>›</i></a>')
         st.markdown('<div class="queue">'+''.join(queue)+'</div>',unsafe_allow_html=True)
         if len(both):
             st.caption(f'신규 초과 {len(new)}건 중 {len(both)}건은 같은 상품에 신규 데이터 이상도 있습니다. 원자료를 먼저 확인하세요.')
@@ -415,6 +415,15 @@ elif page == "유동성위험":
         phead("유동성 위험", "환매 가정별 자금 충당 여부",
               "7일 누적 기준으로, 만기 전 매각 없이 현금·단기 만기 자산(L1+L2)과 만기 미상분 중 7일 내 만기분으로 환매를 감당할 수 있는지 봅니다.")
         st.caption("양수 원화현금은 전액 가용, 음수는 별도 표시합니다.")
+        gap = S[(S.cover_15_lu0 >= 1) & (S.cover_front15 < 1)].sort_values("cover_front15")
+        if len(gap):
+            with card():
+                ctitle(f"사례: 7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족한 상품 · {len(S[S.cover_15_lu0 >= 1])}종 중 {len(gap)}종",
+                       "15% 전액 현금 환매, 만기 미상분 제외 기준으로 고정한 결과입니다. 총량 기준(7일)과 지급일 기준(T+1)을 나란히 봅니다.")
+                st.dataframe(pd.DataFrame({"ETF": gap["isu_nm"], "7일 충당비율": gap["cover_15_lu0"].map(lambda v: f"{v:.2f}배"),
+                                           "T+1 충당비율": gap["cover_front15"].map(lambda v: f"{v:.2f}배"),
+                                           "확인 사항": "지급일별 가용자금과 만기 일정"}), hide_index=True, width="stretch")
+                st.caption("T+1은 KODEX 머니마켓액티브의 지급 일정(청구 다음 영업일)을 모든 상품에 공통 적용한 가정이며, 실제 지급 조건은 상품별로 다를 수 있습니다. Repo 조달은 반영하지 않았습니다.")
         with card():
             ctitle("가정 설정 · 7일 누적")
             a, b, c, d = st.columns(4)

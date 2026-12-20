@@ -64,10 +64,33 @@ def show(card, ctitle, kpis, go_to=None):
             st.warning('점검 의견: ' + ' / '.join(f'{h.label} {h.status}({fmt(h.value, h.unit)})' for h in hit.itertuples())
                        + '. 확인 요청: ' + '; '.join(dict.fromkeys(ACTION[m] for m in hit.metric)) + '.')
             if set(hit.metric) >= {'dur_gap', 'excess_250'}:
-                st.info('기초지수보다 금리 민감도가 큰 상태에서 금리가 오른 기간에 성과가 뒤처졌습니다. 위험을 더 진 결과가 성과로 나타난 사례로, 듀레이션 운용 범위가 의도된 것인지 확인할 대상입니다.')
+                g = dur.value.iat[0]
+                if g > 0:
+                    st.info(f'기초지수보다 금리 민감도가 높은 상태(듀레이션 차이 {fmt(g, "years", True)})에서 성과는 기초지수보다 낮았습니다. '
+                            '추가 금리 위험이 의도한 운용 범위인지, 성과 차이에 얼마나 기여했는지 확인할 대상입니다. 두 지표의 인과관계는 확인하지 않았습니다.')
+                else:
+                    st.info(f'기초지수보다 금리 민감도가 낮은 상태(듀레이션 차이 {fmt(g, "years", True)})에서 성과는 기초지수보다 낮았습니다. '
+                            '듀레이션 축소가 의도된 전략인지, 종목 구성·보수 등 다른 부진 요인이 있는지 확인할 대상입니다. 두 지표의 인과관계는 확인하지 않았습니다.')
         else:
-            st.success('상품 지표는 모두 모의 한도 이내입니다.')
+            prod = r[r.metric.ne('var_exc_250')]
+            judged = prod[~prod.status.isin(BAD + ['해당없음'])]
+            skipped = prod[prod.status.isin(BAD + ['해당없음'])]
+            if len(judged):
+                msg = f'판정한 상품 지표({", ".join(judged.label)})는 모두 모의 한도 이내입니다.'
+                if len(skipped):
+                    msg += f' 판정 제외: {", ".join(skipped.label)}.'
+                st.success(msg)
+            else:
+                st.info('판정할 수 있는 상품 지표가 없습니다.')
+        v = r[r.metric == 'var_exc_250']
+        if len(v) and v.status.iat[0] in ('초과', '주의'):
+            st.info(f'VaR 모형 점검 신호: 최근 250일 중 {int(v.value.iat[0])}회 초과({v.status.iat[0]}). 상품의 한도 문제가 아니라 VaR 모형 재검토 대상입니다.')
         na = r[r.status.isin(BAD + ['해당없음'])]
         if len(na):
-            st.caption(' · '.join(f'{v.label}: {v.reason}' for v in na.itertuples() if isinstance(v.reason, str)))
+            st.caption('판정 제외 사유 · ' + ' · '.join(f'{v.label}: {v.reason}' for v in na.itertuples() if isinstance(v.reason, str)))
+        if go_to is not None:
+            code = r.etf_cd.iat[0]
+            b1, b2, _ = st.columns([1, 1, 2])
+            b1.button('이 상품 시장위험 보기 →', on_click=go_to, args=(2, code), key='bond_to_var', use_container_width=True)
+            b2.button('이 상품 성과분석 보기 →', on_click=go_to, args=(3, code), key='bond_to_perf', use_container_width=True)
     st.caption('듀레이션은 금리 변화에 회귀해 구한 실증값이고, VaR 초과 횟수는 모형 점검 신호입니다.')
