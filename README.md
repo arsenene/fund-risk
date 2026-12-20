@@ -1,6 +1,6 @@
 # fund-risk — 단기자금·채권형 ETF 위험 점검
 
-공시 자료(KRX ETF 구성종목·일별 시세, 한국은행 ECOS 금리)로 국내 단기자금·채권형 ETF 176종목의 시장·신용·유동성 위험을 측정하고, 위기상황 테스트와 모의 한도 점검까지 수행하는 분석 프로젝트입니다.
+공시 자료(KRX ETF 구성종목·일별 시세, 한국은행 ECOS 금리)로 국내 단기자금·채권형 ETF 176종목의 시장·신용·유동성 위험을 측정하고, 위기상황 테스트와 모의 한도 점검까지 수행하는 분석 프로젝트입니다. 정기 한도 점검·원인 추적·일별 유출 경보·정기 보고자료 생성을 하나의 점검 도구로 묶었습니다.
 
 관측값(공시·시장 자료에서 그대로 계산한 값)과 가정(충격 크기, 만기 추정 등)을 구분해 기록합니다.
 
@@ -13,10 +13,12 @@
 | 위기상황 테스트 | `src/analysis_04_stress.py` | 유동성 버킷(L1~L4·LU), 환매 워터폴, 금리 +100bp·스프레드 +150bp·5일 15% 환매 결합, 역스트레스, 지급기한(청구일 포함 제2영업일 = T+1)·현금 환매 비중 민감도 |
 | 한도 점검 | `src/analysis_05_limits.py` | 모의 내부 한도(경보선·한도) 대비 정상·주의·초과 |
 | 위기 구간 구성 변화 | `src/analysis_06_composition.py` | 2022·2025 유출 구간 일별 구성(버킷·집중도·잔존일수)과 종목 편출 관측(매각 확정 아님) |
+| 정기 점검·경보 | `src/monitor.py` | 설정표(`limits_config.csv`) 기준 정상·주의·초과·판단보류·데이터부족 판정, 직전 기준일 대비 변화 분류, 발행사·종목 원인 추적, 5·20거래일 유출 경보와 기준별 백테스트 → `data/processed/monitor/` |
 
 ## Streamlit 앱
 `data/processed/`의 결과 CSV만 읽어 화면을 그립니다(DB 불필요).
 - 개요 · 유동성 점검(환매율·만기 미상분 가정·현금 환매 비중을 바꿔 충당 판정 재계산) · 유출 구간 구성 변화 · 위기상황 테스트 · 노출·모의 한도 · 2022 단기 신용경색
+- 정기 점검표(운용사·상품 필터), 일별 유출 경보와 기준 검증, 정기 보고자료(점검 의견 자동 정리·Excel 다운로드)
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
@@ -49,10 +51,11 @@ python src/pdf_collect.py --workers 1 --sleep 1.0 && python src/load_pdf.py
 python src/analysis_01_exposure.py && python src/analysis_02_flows_stress.py
 python src/analysis_03_duration.py && python src/analysis_04_stress.py && python src/analysis_05_limits.py
 python src/analysis_06_composition.py
+python src/monitor.py
 ```
 
 ## 한계
 - 분배금 자료가 없어 분배락일은 회귀 잔차로 추정해 제외
-- 구성종목 공시에 현금·RP가 어디까지 표시되는지 확인 필요
+- 구성종목의 원화현금은 순자산에서 증권 평가액을 뺀 잔액으로 계산(2026.11.30 35종 ±1% 확인). 양수는 전액 인정이 기준 시나리오이며 0%·50% 인정과 음수(순부채) 차감은 민감도로 제시. 현금·RP 구성은 확인 불가
 - TIGER 합성 ETF의 TRS는 종목명에 거래상대방이 없어 거래상대방 집중도를 계산하지 못함
 - 한도 수치는 분석용 모의 기준이며 규정 수치가 아님

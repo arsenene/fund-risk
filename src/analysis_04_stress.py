@@ -51,6 +51,7 @@ KR_HOLIDAYS = pd.to_datetime(["2026-12-25", "2026-12-31", "2027-01-01"])  # 성�
 EVEN_DAYS = 5              # 균등 청구: 5영업일 동안 매일 3%
 # 현금 환매 비중 민감도: 나머지는 바스켓(현물) 지급. 현물분은 모든 보유자산을 비례로 덜어낸다고 가정
 CASH_SHARE_SENS = (0.25, 0.5, 0.75, 1.0)
+CASH_RECOG_SENS = (0.0, 0.5, 1.0)  # 원화현금(양수) 중 가용 현금으로 인정하는 비율(민감도)
 
 
 def pay_offsets(asof, n_req):
@@ -76,14 +77,17 @@ def fund_view(g):
     g = g.copy()
     g["days_f"] = g["days"].astype(float)
     g["credit"] = g["type"].isin(CREDIT_TYPES)
+    g["lu_type"] = g["credit"] | (g["type"] == "특수채")  # 특수채도 만기를 모르면 '만기 미상'(L4로 보내지 않음)
     assumed = g["type"].map(ASSUMED_DAYS).fillna(
-        pd.Series(np.where(g["credit"], UNKNOWN_DAYS, 0), index=g.index))
+        pd.Series(np.where(g["lu_type"], UNKNOWN_DAYS, 0), index=g.index))
     g["days_eff"] = np.where(g["days_f"].notna(), g["days_f"], assumed)
     g["frn"] = g["compst_nm"].str.contains(r"\(변\)|변이|변동", regex=True)
     rate_days = np.where(g["frn"], np.minimum(g["days_eff"], FRN_RESET_DAYS), g["days_eff"])
     g["rate_dur"] = np.where(g["type"].isin(["현금", "예금·RP"]), 0, rate_days / 365)
     g["spr_dur"] = np.where(g["credit"], g["days_eff"] / 365, 0)
-    g["bucket"] = [bucket(t, d, c) for t, d, c in zip(g["type"], g["days_f"], g["credit"])]
+    g["bucket"] = [bucket(t, d, c) for t, d, c in zip(g["type"], g["days_f"], g["lu_type"])]
+    # 음수 원화현금(순부채): 만기를 알 수 없어 기본값에서는 유동자산에서 차감하지 않고 별도 표시(LIAB), 차감은 민감도로
+    g.loc[g["is_cash_line"] & (g["w"] < 0), "bucket"] = "LIAB"
     return g
 
 
@@ -133,6 +137,13 @@ def main():
     dur = pd.read_csv(PROC / "duration.csv", dtype={"isu_cd": str}).set_index("isu_cd")
     aum = pd.read_csv(PROC / f"exposure_{a.date}.csv", dtype={"etf_cd": str}).set_index("etf_cd")["net_asset"]
 
+    from q import query
+    cc = query("""SELECT etf_cd, compst_nm, compst_amt, valu_amt FROM pdf_holding WHERE bas_dd = %s""", (a.date,))
+    cc["v"] = cc.valu_amt.astype(float).clip(lower=0)
+    cc["c"] = np.where(cc.compst_nm.isin(["원화현금", "원화예금", "현금"]), cc.compst_amt.astype(float), 0)
+    cc["s"] = np.where(cc.compst_nm.eq("설정현금액"), cc.compst_amt.astype(float), 0)
+    agg = cc.groupby("etf_cd")[["v", "c", "s"]].sum()
+    cash_check = ((agg.v + agg.c) / agg.s - 1).where(agg.s > 0)
     offs = pay_offsets(a.date, EVEN_DAYS)
     print("지급일까지 달력일수(청구일 T..T+4):", offs)
     rows = []
@@ -145,7 +156,9 @@ def main():
         r = {"etf_cd": cd, "isu_nm": g["isu_nm"].iat[0], "sub_category": g["sub_category"].iat[0],
              "aum": aum.get(cd, np.nan), **L,
              "credit_w": credit_w,
-             "mat_id_rate": 1 - L["LU"] / credit_w if credit_w > 0 else np.nan,  # 신용물 만기 식별률
+             "mat_id_rate": 1 - L["LU"] / g.loc[g["lu_type"], "w"].sum() if g["lu_type"].any() else np.nan,  # 신용물·특수채 만기 식별률
+             "cash_w": g.loc[g["is_cash_line"], "w"].sum(),          # 원화현금(순자산 - 증권), 음수 = 순부채
+             "cash_check": cash_check.get(cd, np.nan),               # (증권+원화현금) / 설정현금액 - 1
              "mat_by_tenor_w": g.loc[g["mat_method"] == "tenor", "w"].sum(),
              "frn_w": g.loc[g["frn"], "w"].sum(),
              "wam_eff_days": (g["w"] * g["days_eff"]).sum(),
@@ -167,6 +180,12 @@ def main():
             liq7 = known7 + p * L["LU"]
             r[f"cover_15_lu{int(p*100)}"] = liq7 / REDEEM_HYP
             r[f"cover_obs_lu{int(p*100)}"] = liq7 / obs5 if obs5 and obs5 > 0 else np.nan
+        # 원화현금 인정 비율 민감도(양수분만 조정, 음수는 그대로 차감)
+        r["liab_w"] = -g.loc[g["bucket"] == "LIAB", "w"].sum()        # 순부채 비중(양수로 표시)
+        r["cover_15_liabded"] = (known7 - r["liab_w"]) / REDEEM_HYP   # 순부채 전액 차감 시(보수적)
+        cpos = max(r["cash_w"], 0.0)
+        for k in CASH_RECOG_SENS:
+            r[f"cover_15_cashrec{int(k*100)}"] = (known7 - (1 - k) * cpos) / REDEEM_HYP
         # 역스트레스: 만기 미상분 중 최소 몇 %가 7일 내 만기여야 15% 환매를 감당하는가
         if known7 >= REDEEM_HYP:
             r["lu_needed_15"], r["judge_15"] = 0.0, "확인분만으로 충당"

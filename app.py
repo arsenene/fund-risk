@@ -8,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import report_export as reports
 
 PROC = Path(__file__).resolve().parent / "data" / "processed"
 ASOF = "2026-12-17"
@@ -39,20 +40,6 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .topmeta { font-size:12.5px; color:#667085; }
 .topmeta a { color:#1b64be; text-decoration:none; font-weight:600; margin-left:10px; }
 
-/* 내비게이션(세그먼트) */
-[data-testid="stSegmentedControl"] { margin-bottom: 6px; }
-[data-testid="stSegmentedControl"] button { border-radius: 999px !important; padding: 6px 16px !important; font-weight:600; }
-
-/* 히어로 */
-.hero { background: linear-gradient(120deg, #14254a 0%, #1b4f9c 60%, #257de0 100%); color:#fff; border-radius:18px;
-        padding: 34px 36px 30px; margin: 6px 0 18px; box-shadow: 0 10px 30px rgba(20,37,74,.18); }
-.hero .eyebrow { font-size:12.5px; letter-spacing:.08em; opacity:.8; font-weight:600; }
-.hero h1 { color:#fff; font-size:34px; font-weight:800; margin:8px 0 8px; padding:0; }
-.hero p { margin:0; opacity:.88; font-size:15px; line-height:1.6; }
-.hero .chips { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; }
-.hero .chip { background: rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25); border-radius:999px;
-              padding:4px 12px; font-size:12.5px; }
-
 /* 페이지 머리말 */
 .phead { margin: 8px 0 14px; }
 .phead .eyebrow { color:#1b64be; font-weight:700; font-size:12.5px; letter-spacing:.06em; }
@@ -73,18 +60,68 @@ h1, h2, h3 { letter-spacing: -0.02em; }
 .ctitle { font-weight:700; font-size:15px; color:#14254a; margin:0 0 2px; }
 .cdesc { font-size:12.5px; color:#667085; margin:0 0 6px; }
 
-/* 핵심 관찰 카드 */
-.finds { display:grid; grid-template-columns: repeat(2, 1fr); gap:14px; }
-.find { background:#fff; border:1px solid #e6e9ef; border-radius:14px; padding:18px 20px; }
-.find .n { color:#1b64be; font-weight:800; font-size:13px; }
-.find h4 { margin:6px 0 6px; font-size:16px; color:#14254a; font-weight:800; padding:0; }
-.find p { margin:0; font-size:13.5px; color:#475467; line-height:1.65; }
-
 /* 콜아웃 */
 .callout { background:#eef5fe; border:1px solid #cfe1fb; border-radius:12px; padding:14px 16px; font-size:14px; color:#1d2939; line-height:1.65; }
 .note { font-size:12.5px; color:#98a2b3; margin-top:8px; line-height:1.6; }
 .pill { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700; }
-.foot { margin-top:28px; padding-top:14px; border-top:1px solid #e6e9ef; font-size:12px; color:#98a2b3; line-height:1.7; }
+ .foot {border-top:1px solid #ced9e3;padding-top:15px;font-size:13px;color:#536579;line-height:1.65}
+.stApp{background:#f5f7fa;color:#152b44}
+.block-container{padding:16px 32px 40px;max-width:1216px}
+.topbar,.brand,.phead,.kpis,.hero,.finds,.ctitle,.cdesc,.callout,.note,.foot{word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.brand .logo{background:#123758;display:flex;gap:3px;align-items:end;padding:7px;border-radius:7px}
+.logo i{width:3px;background:#64e3cf;height:7px}.logo i+i{height:12px}.logo i:last-child{height:16px;background:#fff}
+.topbar{padding-bottom:14px}.topmeta,.note,.cdesc,.kpi .sub{color:#536579;font-size:13px}
+.finds{margin:10px 0 16px}.finds :is(p,h4),.hero :is(p,h1),.phead :is(h2,p){word-break:keep-all!important;text-wrap:pretty}.st-key-risk_nav [role="radiogroup"]{display:flex;gap:8px;width:100%;border:0}
+.st-key-risk_nav button[data-variant="segmented_control"]{flex:1;background:#e6edf5;border:0!important;border-radius:8px!important;padding:8px 3px;color:#27435c;box-shadow:none}
+.st-key-risk_nav button[data-variant="segmented_control"]:hover{background:#d6e5f6}
+.st-key-risk_nav button[data-variant="segmented_control"][aria-checked="true"]{background:#143e65;color:white}
+.st-key-risk_nav button p{font-size:14px;font-weight:650;color:inherit}
+.finds a,.actions a{text-decoration:none!important}
+.hero{color:white;background:#102e4d;display:grid;grid-template-columns:1fr 1fr;gap:40px;border-radius:16px;padding:30px 34px;align-items:center}
+.hero h1{color:white;font-size:clamp(23px,2.2vw,32px);line-height:1.34;letter-spacing:-.035em;padding:8px 0 10px;margin:0}
+.hero p{color:#d3e4f7;font-size:14px;line-height:1.65;margin:0}
+.hero .over{font-size:13px;color:#8ee4d3;font-weight:700;letter-spacing:.04em}
+.actions a{display:inline-block;background:#b4f4e6;color:#082d3b;font-weight:700;font-size:14px;padding:9px 15px;border-radius:7px;margin-top:18px}
+.actions a:hover{background:#fff}
+.mix{background:#1b4062;border-radius:12px;padding:20px}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+.actions a+a{background:#254b6a;color:white;box-shadow:inset 0 0 0 1px #64879f}
+.actions a:hover{color:#082d3b}
+.summary-title{margin-top:8px;font-size:19px}
+.result-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.result-head strong{font-size:26px;color:#13599b;letter-spacing:-0.035em}
+.finding{font-size:17px;color:#102f4f;font-weight:700;margin:8px 0 5px;line-height:1.42}
+.mix strong{font-size:18px}.mix small{display:block;color:#d1e1f2;font-size:12px;margin-top:6px}
+.bar{display:flex;height:16px;gap:3px;border-radius:4px;overflow:hidden;margin:18px 0 10px}
+.keyline{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:10px;font-size:14px;padding:4px 0;color:#f2f8ff}
+.keyline i{height:9px;border-radius:2px}.keyline b{font-size:16px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{min-width:0;box-shadow:none;padding:16px;border-radius:11px;border-color:#dce4ec}
+.kpi .val{font-size:26px;color:#153554}.kpi .lab{font-size:14px;font-weight:600;color:#364d65}
+.finds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.finds a{display:block;border:1px solid #dbe4ef;border-radius:12px;padding:18px 20px;background:white}
+.finds a:hover{border-color:#2470bb;background:#fafdff}
+.finds b{font-size:13px;color:#155ea6}.finds h4{color:#102f4f;font-size:18px;padding:6px 0;line-height:1.42}
+.finds p{font-size:14px;line-height:1.65;color:#405672;margin:0}
+.phead p{color:#475f77}.ctitle{font-size:16px}
+[data-testid="stDataFrame"]{max-width:100%}
+@media(max-width:900px){.hero{gap:16px;padding:20px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+.block-container{padding:12px 14px 32px}.topbar{align-items:flex-start;flex-direction:column;gap:7px}
+.brand{font-size:16px}.topmeta{font-size:11.5px}.topmeta a{margin-left:5px}
+.st-key-risk_nav [role="radiogroup"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.st-key-risk_nav button[data-variant="segmented_control"]{width:100%;min-width:0;padding:8px 0}
+.st-key-risk_nav button p{font-size:clamp(11px,3.3vw,13px)}
+.hero,.finds{grid-template-columns:minmax(0,1fr)}
+.actions{gap:4px}.actions a{font-size:12px;padding:10px 5px;margin-top:10px;flex:auto;text-align:center;white-space:nowrap}
+.mix strong{font-size:15px}.finding{font-size:15px}.result-head strong{font-size:21px}
+.result-head b{font-size:11px}.finds a{padding:15px}.hero{padding:18px}.mix{padding:13px}.keyline{font-size:12px}
+.hero h1{font-size:clamp(18px,5.4vw,22px)}.hero p,.finds p{font-size:13px}.actions a{margin-top:12px}
+.kpis{gap:8px}.kpi{padding:11px}.kpi .lab,.kpi .sub{font-size:12px}.kpi .val{font-size:21px}
+.finds h4{font-size:16px}.phead h2{font-size:21px;line-height:1.38}.phead p{font-size:13px}
+[data-testid="stColumn"]{min-width:0!important;width:100%!important;flex:1 1 100%!important}
+[data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
+}
 """
 
 
@@ -92,7 +129,7 @@ def _inject_css():
     import re as _re
     flat = _re.sub(r"/\*.*?\*/", "", CSS, flags=_re.S)
     flat = " ".join(flat.split())  # 빈 줄이 있으면 마크다운이 <style>을 끊으므로 한 줄로
-    st.markdown('<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><style>' + flat + "</style>", unsafe_allow_html=True)
+    st.markdown('<style>' + flat + "</style>", unsafe_allow_html=True)
 
 
 _inject_css()
@@ -100,7 +137,7 @@ _inject_css()
 
 # ---------- 데이터 ----------
 @st.cache_data
-def load():
+def load(stamp):
     rd = lambda f: pd.read_csv(PROC / f, encoding="utf-8-sig")  # noqa: E731
     return {
         "stress": rd(f"stress_{ASOF}.csv"),
@@ -113,7 +150,7 @@ def load():
     }
 
 
-D = load()
+D = load(tuple(f.stat().st_mtime_ns for f in sorted(PROC.glob("*.csv"))))
 S = D["stress"].copy()
 S["유형"] = S["sub_category"]
 
@@ -166,67 +203,104 @@ def ctitle(title, desc=""):
 
 
 def chart(fig):
+    if any(getattr(t, "orientation", None) == "h" and len(t.y) > 1 for t in fig.data if t.y is not None):
+        fig.update_yaxes(automargin=True, tickfont_size=10)
+        fig.update_xaxes(nticks=5)
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
 
 # ---------- 상단 바 · 내비게이션 ----------
 st.markdown(
-    f'<div class="topbar"><div class="brand"><div class="logo">◆</div>단기자금·채권형 ETF 위험 점검</div>'
+    f'<div class="topbar"><div class="brand"><div class="logo" aria-hidden="true"><i></i><i></i><i></i></div>단기자금·채권형 ETF 위험 점검</div>'
     f'<div class="topmeta">기준일 {ASOF.replace("-", ".")} · 공시 자료 기반 외부 추정<a href="{REPO}" target="_blank">GitHub ↗</a></div></div>',
     unsafe_allow_html=True,
 )
 PAGES = ["개요", "유동성 점검", "유출 구간 구성", "위기상황 테스트", "노출·모의 한도", "2022 신용경색"]
 _q = st.query_params.get("p", "0")
-_default = PAGES[int(_q)] if _q.isdigit() and int(_q) < len(PAGES) else PAGES[0]
-page = st.segmented_control("화면", PAGES, default=_default, label_visibility="collapsed") or PAGES[0]
+idx = int(_q) if _q in {str(n) for n in range(len(PAGES))} else 0
+# 직접 링크의 p 값은 첫 진입에 사용하고, 메뉴 이동은 현재 세션에서 처리한다.
+if "risk_nav" not in st.session_state:
+    st.session_state.risk_nav = PAGES[idx]
 
-# =====================================================================
+
+def change_page():
+    chosen = st.session_state.risk_nav or PAGES[0]
+    st.session_state.risk_nav = chosen
+    st.query_params.from_dict({"p": str(PAGES.index(chosen))})
+
+
+page = st.segmented_control("화면", PAGES, key="risk_nav", on_change=change_page,
+                            label_visibility="collapsed", width="stretch") or PAGES[0]
+
 if page == "개요":
     mm = S[S["유형"] == "머니마켓"]
-    st.markdown(
-        f"""<div class="hero"><div class="eyebrow">시장 · 신용 · 유동성 위험 점검</div>
-<h1>단기자금·채권형 ETF 위험 점검</h1>
-<p>공시된 구성종목과 시세로 국내 단기자금·채권형 ETF의 위험 노출을 재구성하고, 환매가 몰릴 때 만기 전 매각 없이 대응할 수 있는지 점검합니다.<br>
-관측(공시·시장 자료에서 그대로 계산한 값)과 가정(충격 크기, 만기 추정)을 구분해 제시합니다.</p>
-<div class="chips"><span class="chip">일별 시세 176종 · 2020.01~2026.11</span><span class="chip">구성종목 공시 126종</span>
-<span class="chip">위기상황 테스트 35종</span><span class="chip">구성 기준일 {ASOF.replace("-", ".")}</span></div></div>""",
-        unsafe_allow_html=True,
-    )
-    kpis([
-        ("분석 대상 (실물 단기자금)", f"{len(S)}종", f"그중 머니마켓형 {len(mm)}종", None),
-        ("가정에 따라 판정이 바뀜", f"{(S['judge_15'].str.startswith('가정')).sum()}종", "만기 미상 자산 확인이 먼저 필요", WARN),
-        ("충당비율 중앙값 (머니마켓)", f"{mm['cover_15_lu0'].median():.2f}배", "15% 환매 · 7일 누적 · 만기 미상 0%", None),
-        ("결합 시나리오 손실 (머니마켓)", f"{mm['combined_15'].min() * 100:.1f}~{mm['combined_15'].max() * 100:.1f}%",
-         "금리 +100bp · 스프레드 +150bp · 15% 환매", None),
-    ])
-    finds = [
-        ("유출은 실제로 일어났다", "머니마켓 최대 상품인 KODEX 머니마켓액티브의 상장좌수는 2025년 마지막 20거래일 동안 22.6% 줄었다. 같은 기준으로 2024년에는 27.8% 늘어, 연말 유출을 반복적 계절 현상으로 보기는 어렵다."),
-        ("판정은 만기를 알 수 없는 자산에 좌우된다", "공시만으로 만기를 확인할 수 없는 신용물이 많아, 그중 7일 내 만기 비율 가정에 따라 15% 환매 충당 여부가 바뀐다. 유동성 점검 화면에서 직접 조정해 볼 수 있다."),
-        ("평가손실이 작더라도 환매 대응 여력은 별도로 점검해야 한다", "금리·스프레드 충격과 15% 환매를 함께 가정해도 손실은 대부분 1% 안팎의 평가손실이다. 반면 만기 전 매각 없이 감당할 수 있는지는 상품별로 크게 갈린다."),
-        ("유출 후 잔존 포트폴리오의 집중도가 올라갔다", "KODEX 머니마켓액티브는 2025년 말 유출 기간에 7일 내 확인 만기 자산이 9.0%에서 1.8%로 줄고, 상위 5개 발행사 비중은 17.5%에서 24.3%로, HHI는 164에서 229로 올랐다."),
-    ]
-    st.markdown('<div class="finds">' + "".join(
-        f'<div class="find"><div class="n">관찰 {i}</div><h4>{h}</h4><p>{b}</p></div>' for i, (h, b) in enumerate(finds, 1))
-        + "</div>", unsafe_allow_html=True)
-    st.markdown(
-        '<div class="foot"><b>유동성 버킷</b> L1 현금·예금·RP·국고·통안 / L2 7일 이내 만기 / L3 8~30일 / L4 30일 초과 / LU 만기 미상 신용물<br>'
-        "<b>충당비율</b> = 7일 안에 쓸 수 있는 자산 ÷ 현금 지급 필요액. 1배 이상이면 만기 전 매각 없이 대응할 수 있다.<br>"
-        "자료: KRX ETF 일별 시세·구성종목, 한국은행 ECOS 금리. 운용사 내부 자료와 다를 수 있는 외부 추정이다.</div>",
-        unsafe_allow_html=True)
+    groups = [("확인분", "확인분만으로 충당", "#56d6bd"),
+              ("가정", "가정에 따라 달라짐", "#ffc56b"),
+              ("미상분", "미상분 모두 넣어도 부족", "#ff9094")]
+    counts = [(int(S.judge_15.str.startswith(prefix).sum()), label, color) for prefix, label, color in groups]
+    bars = "".join(f'<i style="flex:{n};background:{c}"></i>' for n, _, c in counts)
+    lines = "".join(f'<div class="keyline"><i style="background:{c}"></i>{label}<b>{n}종</b></div>'
+                    for n, label, c in counts)
+    st.markdown(f"""<div class="hero"><div>
+<h1>단기자금·채권형 ETF <span style="white-space:nowrap">위험 점검·보고 도구</span></h1>
+<p>공시된 시세와 구성종목으로 정기 한도 점검, 일별 유출 경보, 위기상황 테스트와 정기 보고를 구현했습니다. 경보선과 한도는 설정표에 정의한 모의 기준입니다.</p>
+<div class="actions"><a href="?p=4&amp;mode=monitor" target="_self">정기 점검 →</a><a href="?p=2&amp;mode=monitor" target="_self">유출 경보 →</a><a href="?p=4&amp;mode=report" target="_self">보고자료 만들기 →</a></div></div>
+<div class="mix"><strong>15% 환매를 7일 안에 충당할 수 있을까?</strong>
+<small>실물 단기자금 ETF {len(S)}종 · 7일 누적 · 전액 현금 환매 가정</small>
+<div class="bar" aria-hidden="true">{bars}</div>{lines}
+<small>양수 원화현금 전액 인정 · 음수 미차감 · 신용물 만기 전 매각 및 Repo 조달 제외</small></div></div>""", unsafe_allow_html=True)
 
-# =====================================================================
+    k = mm.loc[mm.etf_cd.astype(str)=="488770"].iloc[0]
+    controls = PROC / "monitor"
+    def read_monitor(filename):
+        path=controls/(filename+".csv")
+        return reports.read_file(path,path.stat().st_mtime_ns)
+    checks = read_monitor('check_snapshot')
+    daily = read_monitor('flow_alerts_daily')
+    stats = read_monitor('alert_backtest')
+    positions = read_monitor('check_holdings')
+    yr = daily[(daily.etf_cd=="488770") & daily.bas_dd.str.startswith("2025-12")].sort_values("bas_dd")
+    ref = stats[(stats.scope=="488770") & stats.threshold.eq(.15)].set_index("window")
+    first = pd.Timestamp(ref.at[20,'first_alert_202512']).strftime('%m/%d')
+    covered=S[S.cover_15_lu0>=1]
+    gap=covered[covered.cover_front15<1]
+    won=gap[gap.isu_nm.str.contains('WON 전단채')].iloc[0]
+    kd=checks[checks.etf_cd=="488770"].set_index('metric')
+    liq,top=kd.loc['cover_15_lu0'],kd.loc['issuer_top5']
+    cp=positions[(positions.etf_cd=="488770") & (positions.type=="CP") & (positions.status=="신규 편입")].groupby("issuer").w_now.sum()
+    rising=int((S.top1_after_15>S.top1_before).sum())
+    finds = [
+        (2, f"5일 15% 기준 {int(ref.at[5,'episodes'])}회", "일률적인 기준은 지속적인 유출을 놓칠 수 있습니다",
+         f"KODEX 머니마켓액티브의 2025년 마지막 20거래일 좌수는 {yr.drop20.iloc[-1]:.1%} 감소했습니다. 12월 중 5일 최대 감소율은 {yr.drop5.max():.1%}였고, 20일 15% 기준은 {first}에 처음 충족했습니다."),
+        (1, f"{len(covered)}종 중 {len(gap)}종", "7일 누적 기준만 보면 지급일의 부족을 놓칠 수 있습니다",
+         f"15% 일시 환매의 다음 영업일(T+1) 지급을 가정한 결과입니다. {won.isu_nm}의 충당비율은 7일 기준 {won.cover_15_lu0:.2f}배, T+1 기준 {won.cover_front15:.2f}배입니다."),
+        (4, f"{liq.prev_value:.2f}배 → {liq.value:.2f}배", "한도 이내에서도 지표가 함께 나빠질 수 있습니다",
+         f"KODEX 머니마켓액티브의 7일 충당비율은 하락하고 상위 5개 발행사 비중은 {top.prev_value:.1%}에서 {top.value:.1%}로 올랐습니다. {cp.idxmax()} CP 신규 편입 비중은 {cp.max():.1%}입니다."),
+        (3, f"{len(S)}종 중 {rising}종", "결합 충격 후 1위 발행사 비중이 높아졌습니다",
+         f"금리 +100bp, 단기 신용스프레드 +150bp, 15% 환매 가정에서 추정 손실은 {S.combined_15.min()*100:.1f}~{S.combined_15.max():.1%}입니다. 환매 이후 남은 자산의 집중도도 점검합니다."),
+    ]
+    cards = []
+    for i, (n, value, title, body) in enumerate(finds):
+        url = ["?p=2&amp;mode=monitor","?p=1","?p=4&amp;mode=report&amp;etf=488770","?p=3"][i]
+        target = ["일별 유출 경보","유동성 점검","정기 보고","위기상황 테스트"][i]
+        cards.append(f'<a href="{url}" target="_self"><div class="result-head"><strong>{value}</strong>'
+                     f'<b>{target} →</b></div><div class="finding">{title}</div><p>{body}</p></a>')
+    st.markdown('<div class="ctitle summary-title">핵심 분석 결과</div><div class="finds">'
+                + "".join(cards) + '</div>', unsafe_allow_html=True)
+
 elif page == "유동성 점검":
-    phead("유동성 위험", "가정에 따라 환매 대응 판정이 어떻게 달라지나",
+    phead("유동성 위험", "환매 가정별 자금 충당 여부",
           "7일 누적 기준으로, 만기 전 매각 없이 현금·단기 만기 자산(L1+L2)과 만기 미상분 중 7일 내 만기분으로 환매를 감당할 수 있는지 봅니다.")
+    st.caption("양수 원화현금은 전액 가용하다고 가정하고 음수는 별도 표시합니다. 실제 지급 가능액은 다를 수 있습니다.")
     with card():
-        ctitle("가정 설정")
+        ctitle("가정 설정 · 7일 누적")
         a, b, c, d = st.columns(4)
         r = a.slider("환매율 (7일 누적)", 5, 30, 15, 1, format="%d%%") / 100
         p = b.slider("만기 미상분 중 7일 내 만기", 0, 100, 0, 5, format="%d%%") / 100
         cash = c.slider("현금 환매 비중", 25, 100, 100, 5, format="%d%%") / 100
         grp = d.selectbox("유형", ["전체", "머니마켓", "단기채"])
 
-    T = (S if grp == "전체" else S[S["유형"] == grp]).copy()
+    T = reports.manager(S if grp == "전체" else S[S["유형"] == grp],"liq_manager")
     known = T["L1"] + T["L2"]
     keep = 1 - r * (1 - cash)  # 바스켓(현물) 지급분이 모든 자산을 같은 비율로 덜어 간다는 모형 가정
     need = r * cash
@@ -244,10 +318,13 @@ elif page == "유동성 점검":
         ("미상분 모두 넣어도 부족", f"{(T['판정'] == '미상분 모두 넣어도 부족').sum()}종", "만기 전 매각 또는 조달 필요", CRIT),
     ])
 
-    left, right = st.columns([1.55, 1])
+    right, left = st.columns([1, 1.55])
     with left, card():
         T = T.sort_values("cover", ascending=True)
-        sel = st.session_state.get("liq_sel") or T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
+        liq_key = f"liq_sel_{grp}_{st.session_state.liq_manager}"
+        sel = st.session_state.get(liq_key) or T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
+        if sel not in T["isu_nm"].values:
+            sel = T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
         ctitle("상품별 충당비율", "파란 막대가 선택한 상품 · 점선은 1.0배(충당 기준) · 3배 초과는 막대 끝에 실제 값")
         XMAX = 3.0
         fig = go.Figure(go.Bar(
@@ -268,7 +345,7 @@ elif page == "유동성 점검":
     with right:
         with card():
             ctitle("상품 상세")
-            sel = st.selectbox("상품", T.sort_values("aum", ascending=False)["isu_nm"].tolist(), key="liq_sel",
+            sel = st.selectbox("상품", T.sort_values("aum", ascending=False)["isu_nm"].tolist(), key=liq_key,
                                label_visibility="collapsed")
             s = T[T["isu_nm"] == sel].iloc[0]
             ok = s["cover"] >= 1
@@ -290,7 +367,7 @@ elif page == "유동성 점검":
             style(g, h=130).update_layout(barmode="stack", showlegend=True, bargap=0.1,
                                           legend=dict(y=-0.08, yanchor="top", x=0, traceorder="normal", font=dict(size=11)),
                                           margin=dict(l=0, r=0, t=0, b=0))
-            g.update_xaxes(range=[0, 1], showgrid=False, showticklabels=False, showline=False)
+            g.update_xaxes(range=[0, 1+s["liab_w"]], showgrid=False, showticklabels=False, showline=False)
             g.update_yaxes(showline=False)
             chart(g)
             need_txt = (f"만기 전 매각 없이 감당하려면 만기 미상분 중 <b>{pct(s['필요 최소 LU 만기 비중'])} 이상</b>이 7일 안에 만기가 와야 합니다."
@@ -298,9 +375,17 @@ elif page == "유동성 점검":
             st.markdown(f'<div class="callout">순자산 {eok(s["aum"])} · L1+L2 {pct(s["L1"] + s["L2"])} · 만기 미상 {pct(s["LU"])}<br>{need_txt}</div>',
                         unsafe_allow_html=True)
             st.markdown(
-                f'<div class="note">참고(15% 환매·전액 현금·만기 미상 0% 고정): 첫날 일시 청구 T+1 지급 {s["cover_front15"]:.2f}배, '
+                f'<div class="note">참고(15% 환매·전액 현금·미상분의 7일 내 만기 0% 고정): 첫날 일시 청구 T+1 지급 {s["cover_front15"]:.2f}배, '
                 f'5일 분산 청구 {s["cover_even15"]:.2f}배. KODEX 머니마켓액티브 투자설명서의 지급 일정(청구 다음 영업일, T+1)을 모든 상품에 공통 적용했으며, 실제 지급 조건은 상품별로 다를 수 있습니다. Repo 조달은 반영하지 않았습니다.</div>',
                 unsafe_allow_html=True)
+            st.caption("아래 비교는 7일·15% 전액 현금 환매, 만기 미상분 제외 기준으로 고정됩니다.")
+            if s.cash_w>0:
+                st.write(f"원화현금 {s.cash_w:.1%} · 인정 비율별 충당비율")
+                st.write(f"0% → {s.cover_15_cashrec0:.2f}배　 50% → {s.cover_15_cashrec50:.2f}배　 100% → {s.cover_15_cashrec100:.2f}배")
+            elif s.liab_w>0:
+                st.write(f"음수 원화현금 {s.cash_w:.1%} · 전액 차감 시 {s.cover_15_liabded:.2f}배")
+            if pd.notna(s.cash_check) and abs(s.cash_check)>0.01:
+                st.warning(f"구성금액과 설정현금액 차이 {s.cash_check:.2%} · 원자료 확인 필요")
     with st.expander("표로 보기"):
         out = T[["isu_nm", "유형", "aum", "L1", "L2", "LU", "cover", "판정", "필요 최소 LU 만기 비중"]].sort_values("aum", ascending=False)
         out = out.assign(aum=out["aum"].map(eok), **{c: out[c].map(pct) for c in ["L1", "L2", "LU", "필요 최소 LU 만기 비중"]},
@@ -310,48 +395,62 @@ elif page == "유동성 점검":
 
 # =====================================================================
 elif page == "유출 구간 구성":
-    phead("관측 · 2025.12 ~ 2026.01", "유출 구간에 잔존 포트폴리오는 어떻게 바뀌었나",
-          "일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
-    C = D["comp"].copy()
-    C["bas_dd"] = pd.to_datetime(C["bas_dd"])
-    C = C[C["bas_dd"] >= "2025-12-01"]  # 11/28은 일부 상품의 좌수 반영이 하루 늦어 제외
-    order = C.groupby("isu_nm")["aum"].max().sort_values(ascending=False).index.tolist()
-    sel = st.selectbox("상품", order)
-    X = C[C["isu_nm"] == sel].sort_values("bas_dd")
-    base, last = X.iloc[0], X.iloc[-1]
-    X = X.assign(shr_idx=X["shrs"] / base["shrs"] - 1, known7=X["L1"] + X["L2"])
-    lastk = last["L1"] + last["L2"]
-    kpis([
-        ("상장좌수 변화", pct(last["shrs"] / base["shrs"] - 1), f"12/01 → {last['bas_dd']:%m/%d}", None),
-        ("7일 내 확인 만기 자산", pct(lastk), f"12/01 {pct(base['L1'] + base['L2'])}", None),
-        ("상위 5개 발행사 비중", pct(last["top5_w"]), f"12/01 {pct(base['top5_w'])}", None),
-        ("발행사 HHI", f"{last['hhi']:.0f}", f"12/01 {base['hhi']:.0f}", None),
-    ])
-    panels = [("상장좌수 변화 (12/01 대비)", "shr_idx", ".0%"), ("7일 내 확인 만기 자산 (L1+L2)", "known7", ".1%"),
-              ("상위 5개 발행사 비중", "top5_w", ".1%"), ("발행사 HHI", "hhi", ",.0f")]
-    cols = st.columns(2)
-    for i, (title, col, fmt) in enumerate(panels):
-        with cols[i % 2], card():
-            ctitle(title)
-            f = go.Figure(go.Scatter(x=X["bas_dd"], y=X[col], mode="lines", line=dict(color=BLUE, width=2),
-                                     fill="tozeroy" if col != "shr_idx" else None, fillcolor="rgba(37,125,224,0.06)",
-                                     hovertemplate="%{x|%m/%d} %{y:" + fmt + "}<extra></extra>"))
-            style(f, h=230, y_fmt=fmt)
-            f.update_xaxes(tickformat="%m/%d")
-            chart(f)
-    st.markdown('<div class="note">만기 미상 자산 비중이 크면 전체 유동성 완충분의 변화는 확정할 수 없고, 집중도 상승이 곧 신용위험 상승을 뜻하지도 않습니다.</div>',
-                unsafe_allow_html=True)
-    with st.expander("표로 보기"):
-        st.dataframe(X[["bas_dd", "shrs", "aum", "L1", "L2", "LU", "top1_w", "top5_w", "hhi", "wam_eff_days", "n_hold"]]
-                     .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
+    import risk_monitor as monitor_ui
+    view=st.radio("유출 구간 구성 보기",["유출 전후 구성","일별 유출 경보"],horizontal=True,index=int(st.query_params.get("mode")=="monitor"),label_visibility="collapsed")
+    if view=="일별 유출 경보":
+        phead("위험 모니터링", "일별 유출 경보")
+        monitor_ui.alerts(card,ctitle,kpis,style,chart)
+    else:
+        phead("관측 · 2025.12 ~ 2026.01", "유출 전후 포트폴리오 변화",
+              "일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
+        C = D["comp"].copy()
+        C["bas_dd"] = pd.to_datetime(C["bas_dd"])
+        C = C[C["bas_dd"] >= "2025-12-01"]  # 11/28은 일부 상품의 좌수 반영이 하루 늦어 제외
+        C = reports.manager(C,"history_manager")
+        order = C.groupby("isu_nm")["aum"].max().sort_values(ascending=False).index.tolist()
+        sel = st.selectbox("상품", order,key="history_product_"+st.session_state.history_manager)
+        X = C[C["isu_nm"] == sel].sort_values("bas_dd")
+        cut = st.radio("비교 종료일", ["전체 기간", "2025.12.30", "2026.01.02"], horizontal=True, index=1 if st.query_params.get("end")=="dec" else 0)
+        if cut != "전체 기간":
+            X = X[X.bas_dd <= pd.Timestamp(cut)]
+        if X.empty:
+            st.info("이 기간에 공시 자료가 없습니다. 전체 기간을 선택하세요.")
+            st.stop()
+        base, last = X.iloc[0], X.iloc[-1]
+        st.caption(f"비교 기간 {base['bas_dd']:%Y.%m.%d} ~ {last['bas_dd']:%Y.%m.%d} · HHI는 발행사별 비중(%)의 제곱합으로, 높을수록 일부 발행사에 집중됩니다.")
+        X = X.assign(shr_idx=X["shrs"] / base["shrs"] - 1, known7=X["L1"] + X["L2"])
+        lastk = last["L1"] + last["L2"]
+        kpis([
+            ("상장좌수 변화", pct(last["shrs"] / base["shrs"] - 1), f"{base['bas_dd']:%m/%d} → {last['bas_dd']:%m/%d}", None),
+            ("7일 내 가용자산 추정", pct(lastk), f"{base['bas_dd']:%m/%d} {pct(base['L1'] + base['L2'])}", None),
+            ("상위 5개 발행사 비중", pct(last["top5_w"]), f"{base['bas_dd']:%m/%d} {pct(base['top5_w'])}", None),
+            ("발행사 HHI", f"{last['hhi']:.0f}", f"{base['bas_dd']:%m/%d} {base['hhi']:.0f}", None),
+        ])
+        panels = [(f"상장좌수 변화 ({base.bas_dd:%m/%d} 대비)", "shr_idx", ".0%"), ("7일 내 가용자산 추정 (L1+L2)", "known7", ".1%"),
+                  ("상위 5개 발행사 비중", "top5_w", ".1%"), ("발행사 HHI", "hhi", ",.0f")]
+        cols = st.columns(2)
+        for i, (title, col, fmt) in enumerate(panels):
+            with cols[i % 2], card():
+                ctitle(title)
+                f = go.Figure(go.Scatter(x=X["bas_dd"], y=X[col], mode="lines", line=dict(color=BLUE, width=2),
+                                         fill="tozeroy" if col != "shr_idx" else None, fillcolor="rgba(37,125,224,0.06)",
+                                         hovertemplate="%{x|%m/%d} %{y:" + fmt + "}<extra></extra>"))
+                style(f, h=230, y_fmt=fmt)
+                f.update_xaxes(tickformat="%m/%d")
+                chart(f)
+        st.markdown('<div class="note">양수 원화현금 전액 인정·음수 미차감 가정입니다. 만기 미상 자산 비중이 크면 전체 유동성 완충분의 변화는 확정할 수 없고, 집중도 상승이 곧 신용위험 상승을 뜻하지도 않습니다.</div>',
+                    unsafe_allow_html=True)
+        with st.expander("표로 보기"):
+            st.dataframe(X[["bas_dd", "shrs", "aum", "L1", "L2", "LU", "top1_w", "top5_w", "hhi", "wam_eff_days", "n_hold"]]
+                         .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
 
-# =====================================================================
+    # =====================================================================
 elif page == "위기상황 테스트":
     phead("시장 · 신용 · 유동성 결합", "위기상황 테스트: 결합 시나리오",
-          "금리 +100bp · 단기 신용스프레드 +150bp · 5영업일 15% 환매. 유동자산부터 지급하고, L3 이후 매각분에만 급매 할인 50bp를 적용했습니다.")
-    mm = S[S["유형"] == "머니마켓"]
+          "양수 원화현금 전액 인정·음수 미차감. 금리 +100bp · 단기 신용스프레드 +150bp · 5영업일 15% 환매. 유동자산부터 지급하고, L3 이후 매각분에만 급매 할인 50bp를 적용했습니다.")
+    S = reports.manager(S,"stress_manager")
     kpis([
-        ("결합 손실 중앙값 (전체)", pct(S["combined_15"].median(), 2), f"{len(S)}종", None),
+        ("결합 손실 중앙값", pct(S["combined_15"].median(), 2), f"{len(S)}종", None),
         ("결합 손실 최대", pct(S["combined_15"].max(), 2), S.loc[S["combined_15"].idxmax(), "isu_nm"], None),
         ("만기 전 할인 매각 발생", f"{(S['sold_discounted_15'] > 0).sum()}종", "L1·L2로 부족해 L3 이후 매각", WARN),
         ("환매 후 1위 발행사 비중 상승", f"{(S['top1_after_15'] > S['top1_before']).sum()}종", "유동자산부터 지급한 결과", None),
@@ -380,52 +479,74 @@ elif page == "위기상황 테스트":
 
 # =====================================================================
 elif page == "노출·모의 한도":
-    phead("위험 노출 · 한도 관리", "위험 노출 진단과 모의 한도",
-          f"{ASOF.replace('-', '.')} 구성, 순자산은 2026.11.30 기준. 한도 수치는 분석용 예시이며 규정 수치가 아닙니다.")
-    E = D["expo"].copy()
-    cats = ["전체"] + E["sub_category"].dropna().value_counts().index.tolist()
-    g = st.selectbox("유형", cats, index=cats.index("머니마켓") if "머니마켓" in cats else 0)
-    if g != "전체":
-        E = E[E["sub_category"] == g]
-    E = E.sort_values("net_asset", ascending=False)
-    with card():
-        ctitle("위험 노출 진단", "신용물·발행사 집중·유동화 관련 비중(발행사명 기준 추정)·만기 확인 비중·스왑 거래상대방")
-        st.dataframe(pd.DataFrame({
-            "ETF": E["isu_nm"], "순자산": E["net_asset"].map(eok), "신용물": E["credit_w"].map(pct),
-            "1위 발행사": E["issuer_top1"].map(pct), "상위 5개": E["issuer_top5"].map(pct), "HHI": (E["issuer_hhi"] * 1e4).round(0),
-            "유동화 관련 추정": E["spc_w"].map(pct), "만기 확인 비중": E["mat_known_w"].map(pct),
-            "스왑 최대 거래상대방": E["swap_top1"].map(pct),
-        }), hide_index=True, width="stretch", height=320)
-    with card():
-        ctitle("모의 한도표", "경보선 도달 → 운용역 통보 · 한도 초과 → 위원회 보고")
-        LD = D["limdef"]
-        unit = LD["지표"].map({"wam_eff_days": "일", "cover_15_lu0": "배", "cover_obs_lu0": "배"}).fillna("")
-        def fmtv(v, u):
-            if pd.isna(v):
-                return "—"
-            return pct(v) if u == "" else (f"{v:.0f}{u}" if u == "일" else f"{v:.2f}{u}")
-        st.dataframe(pd.DataFrame({
-            "지표": LD["설명"], "경보선": [fmtv(v, u) for v, u in zip(LD["경보선"], unit)],
-            "한도": [fmtv(v, u) for v, u in zip(LD["한도"], unit)],
-            "머니마켓 중앙값": [fmtv(v, u) for v, u in zip(LD["머니마켓_p50"], unit)],
-        }), hide_index=True, width="stretch")
-    with card():
-        L = D["limits"].sort_values("aum_억", ascending=False)
+    import risk_monitor as monitor_ui
+    view=st.radio("노출·모의 한도 보기",["위험 노출·한도","정기 점검표","정기 보고"],horizontal=True,index={"monitor":1,"report":2}.get(st.query_params.get("mode"),0),label_visibility="collapsed")
+    if view=="정기 보고":
+        phead("위험 모니터링", "정기 위험 보고자료", "운용사와 상품을 선택하면 주요 변화와 확인 사항을 정리합니다.")
+        reports.report(card,ctitle,kpis)
+    elif view=="정기 점검표":
+        phead("위험 모니터링", "정기 점검표")
+        monitor_ui.review(card,ctitle,kpis)
+    else:
+        phead("위험 노출 · 한도 관리", "위험 노출 진단과 모의 한도",
+              f"{ASOF.replace('-', '.')} 구성, 순자산은 2026.11.30 기준. 한도 수치는 분석용 예시이며 규정 수치가 아닙니다.")
+        E = reports.manager(D["expo"],"exposure_manager")
+        cats = ["전체"] + E["sub_category"].dropna().value_counts().index.tolist()
+        g = st.selectbox("유형", cats, index=cats.index("머니마켓") if "머니마켓" in cats else 0,key="expo_cat_"+st.session_state.exposure_manager)
         if g != "전체":
-            L = L[L["sub_category"] == g]
-        ctitle("상품별 판정", "정상 · 주의 · 초과 / 만기 식별률 80% 미만은 데이터 경보")
-        cell = lambda v, s, f: "—" if pd.isna(v) else f"{f(v)} ({s})"  # noqa: E731
-        st.dataframe(pd.DataFrame({
-            "ETF": L["isu_nm"],
-            "1위 발행사": [cell(v, s, pct) for v, s in zip(L["issuer_top1"], L["issuer_top1_상태"])],
-            "상위 5개": [cell(v, s, pct) for v, s in zip(L["issuer_top5"], L["issuer_top5_상태"])],
-            "유동화 관련": [cell(v, s, pct) for v, s in zip(L["spc_w"], L["spc_w_상태"])],
-            "잔존일수": [cell(v, s, lambda x: f"{x:.0f}일") for v, s in zip(L["wam_eff_days"], L["wam_eff_days_상태"])],
-            "충당비율": [cell(v, s, lambda x: f"{x:.2f}배") for v, s in zip(L["cover_15_lu0"], L["cover_15_lu0_상태"])],
-            "초과": L["초과수"], "주의": L["주의수"], "데이터 경보": L["데이터경보"].fillna(""),
-        }), hide_index=True, width="stretch")
+            E = E[E["sub_category"] == g]
+        E = E.sort_values("net_asset", ascending=False)
+        st.caption("모바일에서는 표를 좌우로 밀어 추가 항목을 확인하세요. 모의 경보는 실제 규정 위반을 뜻하지 않습니다.")
+        with card():
+            ctitle("위험 노출 진단", "신용물·발행사 집중·유동화 관련 비중(발행사명 기준 추정)·만기 확인 비중·스왑 거래상대방")
+            st.dataframe(pd.DataFrame({
+                "ETF": E["isu_nm"], "순자산": E["net_asset"].map(eok), "신용물": E["credit_w"].map(pct),
+                "1위 발행사": E["issuer_top1"].map(pct), "상위 5개": E["issuer_top5"].map(pct), "HHI": (E["issuer_hhi"] * 1e4).round(0),
+                "유동화 관련 추정": E["spc_w"].map(pct), "만기 확인 비중(전체 자산 기준)": E["mat_known_w"].map(pct),
+                "스왑 최대 거래상대방": E["swap_top1"].map(pct),
+            }), hide_index=True, width="stretch", height=320)
+            st.caption("만기 확인 비중은 전체 자산 중 만기를 확인할 수 있는 자산의 비중입니다. 정기 점검표의 만기 식별률은 신용물과 특수채를 기준으로 계산합니다.")
+        with card():
+            ctitle("모의 한도표", "경보선 도달 → 운용역 통보 · 한도 초과 → 위원회 보고")
+            LD = D["limdef"]
+            unit = LD["지표"].map({"wam_eff_days": "일", "cover_15_lu0": "배", "cover_obs_lu0": "배"}).fillna("")
+            def fmtv(v, u):
+                if pd.isna(v):
+                    return "—"
+                return pct(v) if u == "" else (f"{v:.0f}{u}" if u == "일" else f"{v:.2f}{u}")
+            st.dataframe(pd.DataFrame({
+                "지표": LD["설명"], "경보선": [fmtv(v, u) for v, u in zip(LD["경보선"], unit)],
+                "한도": [fmtv(v, u) for v, u in zip(LD["한도"], unit)],
+                "머니마켓 중앙값": [fmtv(v, u) for v, u in zip(LD["머니마켓_p50"], unit)],
+            }), hide_index=True, width="stretch")
+        with card():
+            L = D["limits"][D["limits"].etf_cd.isin(E.etf_cd)].sort_values("aum_억", ascending=False)
+            if g != "전체":
+                L = L[L["sub_category"] == g]
+            ctitle("상품별 판정 · 기본 지표", "정기 점검표는 일시 환매와 음수 원화현금 등 별도 지표까지 포함합니다.")
+            cell = lambda v, s, f: "—" if pd.isna(v) else f"{f(v)} ({s})"  # noqa: E731
+            if L.empty:
+                st.info("이 유형은 실물 단기자금 ETF 35종의 모의 판정 범위에 포함되지 않습니다.")
+            judgement = pd.DataFrame({
+                "ETF": L["isu_nm"],
+                "1위 발행사": [cell(v, s, pct) for v, s in zip(L["issuer_top1"], L["issuer_top1_상태"])],
+                "상위 5개": [cell(v, s, pct) for v, s in zip(L["issuer_top5"], L["issuer_top5_상태"])],
+                "유동화 관련": [cell(v, s, pct) for v, s in zip(L["spc_w"], L["spc_w_상태"])],
+                "잔존일수": [cell(v, s, lambda x: f"{x:.0f}일") for v, s in zip(L["wam_eff_days"], L["wam_eff_days_상태"])],
+                "충당비율": [cell(v, s, lambda x: f"{x:.2f}배") for v, s in zip(L["cover_15_lu0"], L["cover_15_lu0_상태"])],
+                "초과": L["초과수"], "주의": L["주의수"], "데이터 경보": L["데이터경보"].fillna(""),
+            })
+            def signal(v):
+                if isinstance(v, str):
+                    for token, color, bg in [("(초과)", "#9c2029","#ffe9ea"),("(주의)", "#814b00","#fff2d7"),("(판단보류)", "#415777","#eaf0fc")]:
+                        if token in v:
+                            return f"color:{color};background-color:{bg}"
+                return ""
+            if not L.empty:
+                st.dataframe(judgement.style.map(signal), hide_index=True, width="stretch")
+            st.caption("충당비율이 기준 미만이어도 만기 미상 자산의 실제 만기에 따라 결론이 바뀌면 판단을 보류합니다.")
 
-# =====================================================================
+    # =====================================================================
 elif page == "2022 신용경색":
     phead("관측 · 2022.10 ~ 11", "2022년 단기 신용경색 재현",
           "한국은행 ECOS 금리로 계산한 스프레드와, 좌수 변화 × NAV로 추정한 단기채 ETF 순유출입입니다.")
@@ -435,20 +556,21 @@ elif page == "2022 신용경색":
     P = P[P["sub_category"] == "단기채"].assign(amt=lambda x: x["flow_1004_1130"] / x["aum_0930"]).sort_values("amt", ascending=False)
     tot = P["flow_1004_1130"].sum() / P["aum_0930"].sum()
     kpis([
-        ("CP91 − CD91 최대", f"{R['cp_cd_bp'].max():.0f}bp", f"평시 {R['cp_cd_bp'].iloc[:20].median():.0f}bp 안팎", CRIT),
+        ("CP91 − CD91 최대", f"{R['cp_cd_bp'].max():.0f}bp", f"첫 20개 관측 중앙값 {R['cp_cd_bp'].iloc[:20].median():.0f}bp 안팎", CRIT),
         ("회사채 AA− 국고 3년 대비 최대", f"{R['aa_ktb3_bp'].max():.0f}bp", f"8월 초 {R['aa_ktb3_bp'].iloc[0]:.0f}bp", WARN),
         ("단기채 ETF 합산 순유출입", pct(tot), f"{len(P)}종 · 10/04~11/30 · 9월 말 순자산 대비", None),
         ("좌수 20% 이상 감소", f"{(P['shr_chg_0930_1130'] <= -0.2).sum()}종", "9/30 → 11/30", None),
     ])
     c1, c2 = st.columns(2)
     with c1, card():
-        ctitle("단기 신용스프레드 (bp)")
+        ctitle("단기 신용스프레드 (bp)", "9월 말 → 11월 말 CP−CD 6 → 158bp · 상단 최대값은 전체 관측 기간 기준")
         f1 = go.Figure()
         f1.add_scatter(x=R["bas_dd"], y=R["cp_cd_bp"], mode="lines", name="CP91 − CD91", line=dict(color=BLUE, width=2),
                        hovertemplate="%{x|%Y-%m-%d} %{y:.0f}bp<extra>CP91−CD91</extra>")
         f1.add_scatter(x=R["bas_dd"], y=R["aa_ktb3_bp"], mode="lines", name="회사채 AA− 국고 3년 대비", line=dict(color=ORANGE, width=2),
                        hovertemplate="%{x|%Y-%m-%d} %{y:.0f}bp<extra>AA−국고3년</extra>")
-        style(f1, h=360)
+        style(f1, h=390)
+        f1.update_layout(legend=dict(y=-0.19, yanchor="top"))
         f1.update_xaxes(tickformat="%Y.%m")
         chart(f1)
     with c2, card():
@@ -464,5 +586,13 @@ elif page == "2022 신용경색":
         st.dataframe(R[["bas_dd", "cd91", "cp91", "cp_cd_bp", "aa_ktb3_bp"]].assign(bas_dd=R["bas_dd"].dt.date),
                      hide_index=True, width="stretch")
 
+with st.expander("계산 기준과 용어"):
+    st.markdown("""
+- **충당비율**은 기한 내 가용자산을 현금 지급 필요액으로 나눈 값입니다. 1배 미만은 모형상 추가 재원이 필요하다는 뜻입니다.
+- **L1** 현금·예금·RP·국고·통안 / **L2** 7일 이내 만기 / **L3** 8~30일 / **L4** 30일 초과 / **LU** 만기 미상 신용물·특수채
+- **현물 환매**는 바스켓 지급분만큼 모든 자산이 비례해 감소한다고 가정했습니다. 실제 지급 방식은 상품과 청구 조건에 따라 다릅니다.
+- **관측 구간** 일별 시세 2020.01~2026.11, 구성 기준 2026.12.17. 순자산 비교는 2026.11.30 기준입니다.
+- **1bp**는 0.01%p입니다. 시나리오 손실은 실제 발생한 손실이나 미래 손실 예상치가 아닙니다.
+""")
 st.markdown(f'<div class="foot">공시 자료(KRX 구성종목·일별 시세, 한국은행 ECOS)로 재구성한 외부 추정이며 운용사 내부 자료와 다를 수 있습니다. '
             f'코드와 산출 과정: <a href="{REPO}" target="_blank">{REPO.replace("https://", "")}</a></div>', unsafe_allow_html=True)

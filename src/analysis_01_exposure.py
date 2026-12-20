@@ -1,6 +1,7 @@
 """1부. 위험 노출 진단: ETF별 자산 구성·발행사 집중도·유동화 비중·거래상대방·잔존만기.
 
-구성종목(PDF)의 평가금액(CU당 VALU_AMT) 비중으로 계산한다. 음수(선물 매도 등)는 비중 계산에서 뺀다.
+구성종목(PDF)의 평가금액(CU당 VALU_AMT) 비중으로 계산한다. 분모는 증권 + 원화현금(=설정단위 순자산)이다.
+음수 평가금액(선물 매도 등)은 비중 계산에서 빼고, 음수 원화현금은 순부채로 남긴다.
   python src/analysis_01_exposure.py [--date 2026-12-17]
 -> data/processed/exposure_<date>.csv, exposure_issuers_<date>.csv
 """
@@ -18,16 +19,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from config import PROC  # noqa: E402
 
 CREDIT_TYPES = {"CP", "전단채", "회사채", "금융채", "CD"}
+CASH_NAMES = {"원화현금", "원화예금", "현금"}
 
 
 def holdings(day):
     h = query(
         """SELECT h.bas_dd, h.etf_cd, e.isu_nm, e.category, e.sub_category, h.compst_cd, h.compst_nm,
-                  h.mkt_id, h.secugrp_id, h.valu_amt
+                  h.mkt_id, h.secugrp_id, h.valu_amt, h.compst_amt
            FROM pdf_holding h JOIN dim_etf e ON e.isu_cd = h.etf_cd
            WHERE h.bas_dd = %s""", (day,))
     h["valu_amt"] = h.valu_amt.astype(float)
-    h = h[h.valu_amt > 0].copy()
+    # 원화현금·원화예금: 평가금액(VALU_AMT)이 비어 있고 금액이 COMPST_AMT에 있다.
+    # 2026.11.30 검증: 증권 평가금액 + 원화현금 = 설정단위 순자산(35종 모두 ±1% 이내) → 순자산에서 증권을 뺀 잔액.
+    # 양수는 현금성 자산(현금·예금·RP·미수 등 혼재), 음수는 순부채로 보고 부호 그대로 둔다(보수적 가정).
+    cash = h.compst_nm.isin(CASH_NAMES) & h.valu_amt.isna()
+    h.loc[cash, "valu_amt"] = h.loc[cash, "compst_amt"].astype(float)
+    h["is_cash_line"] = cash
+    h = h[(h.valu_amt > 0) | cash].copy()
+    h = h[h.groupby("etf_cd").is_cash_line.transform("min") == False].copy()  # 증권 없이 현금만 공시된 ETF 제외(기존 정의 유지)
     h["type"] = [asset_type(n, m, g, c) for n, m, g, c in zip(h.compst_nm, h.mkt_id, h.secugrp_id, h.compst_cd)]
     h["issuer"] = [issuer(n) if t not in ("현금", "예금·RP", "선물") else t for n, t in zip(h.compst_nm, h.type)]
     h.loc[h.type == "국고·통안", "issuer"] = "정부·한국은행"
