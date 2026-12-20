@@ -423,11 +423,16 @@ elif page == "유동성위험":
 elif page == "시장위험":
     import var_view
     phead("시장위험","1일 99% 역사적 VaR · CVaR · DV01","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
-    if st.toggle('채권형 모의 한도 점검표',value=mode=='bond',key='check_bond_view'):
+    src=(mode,st.query_params.get('etf',''))
+    if st.session_state.get('_bond_src')!=src:   # 주소가 바뀌면(링크 이동) 주소의 mode를 따름
+        st.session_state['_bond_src']=src
+        st.session_state['check_bond_view']=mode=='bond'
+    if st.session_state['check_bond_view']:
         import bond_view
         bond_view.show(card,ctitle,kpis,go_to)
     else:
         var_view.show(PROC,card,ctitle,kpis,style,chart)
+    st.toggle('채권형 모의 한도 점검표 보기',key='check_bond_view',help='자체 설정한 예시 기준으로 채권형 상품을 점검한 표입니다. 실제 규정과 다릅니다.')
 elif page == "신용위험":
     import credit_view
     phead("신용위험","발행사와 스왑 거래상대방 집중도")
