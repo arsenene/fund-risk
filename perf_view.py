@@ -88,7 +88,7 @@ def bench(csv, card, ctitle, kpis, style, chart):
         chart(fig)
         st.write(f"**{row.idx_nm}** 대비 초과수익률 {row.excess:+.2%} · 추적오차 {row.te:.2%} · 최대낙폭 {row.mdd:.2%}(지수 {row.mdd_idx:.2%}) · 분배락일 {int(row.dist_days)}일")
     st.info(f'KRX가 공시하는 기초지수 종가와 NAV를 비교했습니다. 분배금 원자료가 없어, 총수익지수 추종 상품은 NAV가 지수보다 0.1% 넘게, 그리고 평소 추적 차이(직전 120일)의 6배 넘게 떨어진 날을 분배락일로 보고 그날 수익률을 지수 수익률로 바꿨습니다. '
-            f'이 기준으로 보면 이 기간 VaR 분석이 추정한 분배락 {int(tr.dist_model_days.sum())}일 중 {int(tr.dist_both.sum())}일이 실제 분배락이었습니다.')
+            f'이 기간 VaR 분석의 금리 모형이 추정한 분배락 {int(tr.dist_model_days.sum())}건(상품×일) 중 {int(tr.dist_both.sum())}건이 기초지수 비교에서도 탐지됐고, 기초지수 비교에서만 {int(tr.dist_days.sum()-tr.dist_both.sum())}건이 추가로 탐지됐습니다. 두 방법 모두 추정이며 실제 분배금 공시와 대조한 것은 아닙니다.')
 
 
 def attrib(csv, card, ctitle, kpis, style, chart):
@@ -131,4 +131,4 @@ def attrib(csv, card, ctitle, kpis, style, chart):
         style(fig, 340, y_fmt='.1%')
         fig.update_layout(barmode='relative', hovermode='x unified', legend=dict(y=-.17), margin=dict(b=75))
         chart(fig)
-    st.info('NAV 수익률을 금리·스프레드 변화에 회귀해 나눈 추정치입니다(보유종목 단위 귀속 아님). 캐리는 회귀 절편이라 실제 이자수익과 같지 않고, 잔차를 종목선택 효과로 해석하지 않습니다. 분배락일은 따로 뺐습니다.')
+    st.info('NAV 수익률을 금리·스프레드 변화에 회귀해 나눈 추정치입니다(보유종목 단위 귀속 아님). 캐리는 회귀 절편 기반 추정치라 실제 이자수익과 같지 않고, 잔차를 종목선택 효과로 해석하지 않습니다. 분배락일은 따로 뺐습니다.')

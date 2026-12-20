@@ -63,7 +63,8 @@ def show(proc,card,ctitle,kpis,style,chart):
     e=e.assign(loss=-e.ret).groupby('group').agg(n=('loss','size'),loss=('loss','mean'),cvar=('cvar99','mean'))
     if '채권형' in e.index:
         b=e.loc['채권형']
-        st.caption(f'CVaR 점검(2022년 이후): 채권형 VaR 초과일 {int(b.n)}일의 실제 평균 손실은 {b.loss:.2%}, 그날 적용한 CVaR 평균은 {b.cvar:.2%}입니다.')
+        days=daily[daily.exc & daily.isu_cd.isin(v[v.group=='채권형'].isu_cd)].bas_dd.nunique()
+        st.caption(f'CVaR 비교(2022년 이후): 채권형 VaR 초과 {int(b.n)}건(상품×일, 거래일 {days}일)의 실제 평균 손실은 {b.loss:.2%}, 해당 관측의 CVaR 평균은 {b.cvar:.2%}입니다. CVaR는 250개 중 최악 3개 관측의 평균이라 개별 극단값에 민감합니다.')
     dv01(proc,card,ctitle,v)
     st.info('분배금 원자료가 없어, 그날 이전 250일 자료로 추정한 금리 모형으로 설명되지 않는 급락일(잔차 −5σ 미만, 수익률 −0.1% 미만)을 분배락으로 보고 검증에서 뺐습니다. 미래 자료는 쓰지 않습니다. 실제 급락이 빠질 수 있어 위 표에 분배락 포함 시 결과를 함께 적었습니다.')
 

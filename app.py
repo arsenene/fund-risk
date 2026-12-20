@@ -249,6 +249,9 @@ if page=="종합 현황":
     issues=checks[checks.change.eq('신규 이상')]
     resolved=checks[checks.change.eq('해소')]
     both=new[new.data_check.notna()]
+    bond=monitor_ui.data(['bond_check'])[0]
+    bond_new=bond[bond.change.eq('신규 초과')]
+    bond_over=bond[bond.status.eq('초과') & bond.metric.ne('var_exc_250')]
     st.markdown("""<style>
     .desk{background:#102f50;color:white;padding:22px 26px;border-radius:14px;margin:4px 0 2px;word-break:keep-all}
     .desk small{font-size:13px;color:#9eeada;font-weight:650}
@@ -259,6 +262,7 @@ if page=="종합 현황":
     .queue a:hover,.jobs a:hover{background:#eaf4ff;box-shadow:inset 0 0 0 1px #bdd7ec}
     .queue span{font-weight:700;color:#aa3632;font-size:13px}
     .queue .check{color:#175f9d}
+    .queue small{display:block;color:#5b7088;font-size:12px;margin-top:3px}
     .queue em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:650}
     .jobs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
     .jobs a{background:white;border:1px solid #dae5ee;border-radius:11px;padding:16px;word-break:keep-all;color:#456079!important;text-decoration:none!important;font-size:14px}
@@ -269,13 +273,13 @@ if page=="종합 현황":
     .queue div{grid-column:1/-1}.jobs{grid-template-columns:repeat(2,1fr)}.jobs a{font-size:13px;padding:12px}.jobs b{font-size:14px}}
     </style>""",unsafe_allow_html=True)
     st.markdown(f"""<div class="desk"><small>정기 점검　{checks.prev_asof.max().replace('-','.')} → {checks['asof'].max().replace('-','.')}</small>
-    <h1>ETF 리스크 모니터링</h1><p>단기자금 ETF의 위험지표를 직전 기준일과 비교합니다. 변동이 큰 상품의 발행사와 편입종목을 확인하고 보고자료를 만들 수 있습니다.</p></div>""",unsafe_allow_html=True)
-    kpis([('점검 대상',f'{checks.etf_cd.nunique()}종','단기자금 ETF · 합성형 포함',BLUE),
-          ('신규 모의 한도 초과',f'{len(new)}건',f'{new.etf_cd.nunique()}개 상품에서 발생',CRIT),
-          ('초과 해소',f'{len(resolved)}건',f'주의로 완화 {resolved.status.eq("주의").sum()}건 포함',GOOD),
-          ('신규 데이터 이상',f'{len(issues)}건','원자료 확인 필요',WARN)])
+    <h1>ETF 위험 점검·보고</h1><p>단기자금·채권형 ETF의 위험지표를 직전 기준일과 비교해 먼저 확인할 상품을 고르고, 원인을 추적해 보고자료를 만드는 도구입니다. 공시자료로 재구성한 모의 점검입니다.</p></div>""",unsafe_allow_html=True)
+    kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
+          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'단기자금 {len(new)}건 · 채권형 {len(bond_new)}건(11.30 기준)',CRIT),
+          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','기존 초과 중 더 나빠진 항목',WARN),
+          ('신규 데이터 이상',f'{len(issues)}건','원자료 확인 후 재판정','#365477')])
     with card():
-        ctitle('우선 확인 항목','집중도·환매·데이터 이상 사례입니다. 항목을 선택해 직전 대비 변화와 편입 내역을 확인하세요.')
+        ctitle('오늘 먼저 확인할 항목','무엇이 바뀌었고 다음에 무엇을 확인할지 함께 적었습니다. 항목을 누르면 원인 발행사와 편입 내역으로 이동합니다.')
         queue=[]
         for metric in ('issuer_top5','cover_front15','cash_check'):
             pool=pd.concat([new,issues])
@@ -287,17 +291,31 @@ if page=="종합 현황":
                 if len(day_gap):match=day_gap
             if not len(match):continue
             row=match.iloc[0]
-            label={'issuer_top5':'상위 5개 발행사 비중','cover_front15':'다음 영업일 환매 충당비율','cash_check':'구성금액과 설정현금액 차이'}[metric]
+            label={'issuer_top5':'특정 발행사에 돈이 몰렸다(상위 5개 비중)','cover_front15':'다음 날 환매대금이 부족할 수 있다','cash_check':'구성금액이 맞지 않는다(자료 오류 가능)'}[metric]
+            action={'issuer_top5':'다음 조치: 신규 편입 사유와 발행사별 신용한도 확인','cover_front15':'다음 조치: 지급일별 가용자금과 만기 일정 확인','cash_check':'다음 조치: 원자료 확인 후 재판정'}[metric]
             flag=metric=='cash_check'
             url=escape('?'+urlencode(dict(p=4,mode='monitor',etf=row.etf_cd,metric=metric)))
-            queue.append(f'<a href="{url}" target="_self"><span class="{"check" if flag else ""}">{"자료 확인" if flag else "신규 초과"}</span><b>{escape(row.isu_nm)}</b><div>{label}</div><em>{monitor_ui.fmt(row.prev_value,row.unit)} → {monitor_ui.fmt(row.value,row.unit)}</em><i>›</i></a>')
+            queue.append(f'<a href="{url}" target="_self"><span class="{"check" if flag else ""}">{"자료 확인" if flag else "신규 초과"}</span><b>{escape(row.isu_nm)}</b><div>{label}<small>{action}</small></div><em>{monitor_ui.fmt(row.prev_value,row.unit)} → {monitor_ui.fmt(row.value,row.unit)}</em><i>›</i></a>')
+        b=bond_over.sort_values('value').groupby('isu_nm').size().sort_values(ascending=False)
+        if len(b):
+            nm=b.index[0]; r=bond_over[bond_over.isu_nm==nm]
+            g=r[r.metric=='dur_gap']
+            url=escape('?'+urlencode(dict(p=4,mode='bond')))
+            queue.append(f'<a href="{url}" target="_self"><span>채권형 초과</span><b>{escape(nm)}</b><div>기초지수보다 금리 위험을 더 지고 성과가 뒤처졌다({len(r)}개 지표)<small>다음 조치: 듀레이션 운용 범위와 부진 사유 확인</small></div><em>{"듀레이션 차이 "+monitor_ui.fmt(g.value.iat[0],"years",True) if len(g) else ""}</em><i>›</i></a>')
         st.markdown('<div class="queue">'+''.join(queue)+'</div>',unsafe_allow_html=True)
         if len(both):
             st.caption(f'신규 초과 {len(new)}건 중 {len(both)}건은 같은 상품에 신규 데이터 이상도 있습니다. 원자료를 먼저 확인하세요.')
         st.button('전체 점검 결과 보기 →',on_click=go_to,args=(1,),type='primary')
-    ctitle('업무별 바로가기')
-    items=[('정기 점검','지표별 변화와 원인 종목 확인',1),('일별 모니터링','유출 경보와 VaR·CVaR·DV01 확인',2),('성과분석','기초지수 대비 성과와 수익률 요인 분해',3),('위기상황 테스트','금리 상승과 환매가 겹칠 때 손실 추정',5)]
-    links=''.join(f'<a target="_self" href="?p={ROUTES[i][0]}&amp;mode={ROUTES[i][1]}"><b>{name} →</b>{desc}</a>' for name,desc,i in items)
+    ctitle('확인하고 싶은 내용별 화면')
+    items=[('어떤 상품이 기준을 넘었나?','정기 점검 · 원인 발행사·종목','?p=4&mode=monitor'),
+           ('시장이 움직이면 얼마나 잃나?','일별 모니터링 · VaR·CVaR·DV01','?p=2&mode=var'),
+           ('자금이 빠르게 빠지는 상품은?','일별 모니터링 · 유출 경보','?p=2&mode=monitor'),
+           ('수익·손실은 어디서 났나?','성과분석 · 기초지수 대비·요인 분해','?p=6'),
+           ('내일 환매대금을 낼 수 있나?','유동성 점검 · 지급일별 충당','?p=1'),
+           ('위기가 겹치면 괜찮은가?','위기상황 테스트 · 결합 충격·2022 재현','?p=3'),
+           ('무엇을 보고하나?','정기 보고 · 점검 의견·Excel','?p=4&mode=report'),
+           ('채권형은 지수와 다르게 운용되나?','정기 점검 · 채권형 점검표','?p=4&mode=bond')]
+    links=''.join(f'<a target="_self" href="{escape(u)}"><b>{q_} →</b>{d}</a>' for q_,d,u in items)
     st.markdown('<div class="jobs">'+links+'</div>',unsafe_allow_html=True)
     st.caption('공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 유출 경보는 2026.11.30까지의 시세를 사용합니다.')
 
@@ -547,8 +565,12 @@ elif page == "정기 보고":
     phead("위험 모니터링","정기 위험 보고자료","운용사와 상품을 선택하면 주요 변화와 확인 사항을 정리합니다.")
     reports.report(card,ctitle,kpis)
 elif page == "정기 점검":
-    view=st.radio("정기 점검 보기",["정기 점검표","위험 노출·한도"],horizontal=True,index=int(q=="4" and mode!="monitor"),label_visibility="collapsed")
-    if view=="정기 점검표":
+    view=st.radio("정기 점검 보기",["단기자금 점검표","채권형 점검표","위험 노출·한도"],horizontal=True,index=1 if mode=="bond" else int(q=="4" and mode!="monitor")*2,label_visibility="collapsed")
+    if view=="채권형 점검표":
+        phead("위험 모니터링","채권형 정기 점검표","기초지수 대비 듀레이션·성과·추적오차와 VaR 모형을 모의 한도로 점검합니다.")
+        import bond_view
+        bond_view.show(card,ctitle,kpis,go_to)
+    elif view=="단기자금 점검표":
         phead("위험 모니터링","정기 점검표")
         monitor_ui.review(card,ctitle,kpis,go_to)
     else:

@@ -1,0 +1,5 @@
+﻿metric,label,unit,direction,warn,limit,applies_to,note
+dur_gap,기초지수 대비 듀레이션 차이,years,abs_high_bad,0.5,1.0,전체,ETF와 기초지수의 실증 듀레이션 차이(절댓값). 지수보다 금리 위험을 더(덜) 진 정도
+excess_250,기초지수 대비 초과수익률(250일),ratio,low_bad,-0.003,-0.01,총수익지수,분배금 되돌려 넣은 총수익률 − 기초지수. 보수 차감 후 값
+te_250,"추적오차(250일, 연율)",ratio,high_bad,0.005,0.01,총수익지수,주간 수익률 차이의 표준편차 × √52
+var_exc_250,VaR 초과 횟수(250일),count,count_high_bad,5.0,10.0,전체,"99% VaR 초과 횟수. 바젤 신호등 황색 5회, 적색 10회. 상품 문제보다 모형 점검 신호"
