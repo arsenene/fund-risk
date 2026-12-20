@@ -92,27 +92,32 @@ def follow_up(f):
     def row(group,code,why,action,color):
         name=esc(f.at[code,'isu_nm'])
         rows.append(f'<a class="task" href="{href(0,code)}" target="_self" style="--tone:{color}"><b>{group}</b><strong>{name}</strong><span>{why}</span><span>{action} ›</span></a>')
-    for code in f.index[f.data_issue]:
-        r=f.loc[code]
-        if pd.notna(r.cash_check):
-            row('자료 확인',code,f'설정금액 대비 구성금액 {r.cash_check:+.2%}','증권 평가액과 원화현금 대조',AMBER)
-        if pd.notna(r.mat_id_rate):
-            row('자료 확인',code,f'만기 식별률 {r.mat_id_rate:.1%}','미확인 종목의 만기 원장 대조',AMBER)
-        if pd.isna(r.cash_check) and pd.isna(r.mat_id_rate):
-            row('자료 확인',code,'신규 데이터 이상','원자료 대조 후 재판정',AMBER)
-    for code,r in f[f.gap].sort_values('cover_front15').iterrows():
-        row('환매 대응',code,f'7일 {r.cover_15_lu0:.2f}배 → 다음 영업일 {r.cover_front15:.2f}배','지급일별 현금과 만기 일정 확인',AMBER)
+    rules=[]
+    gap=f[f.gap].sort_values('cover_front15')
+    for code,r in gap.iterrows():
+        row('환매 대응',code,f'다음 영업일에 쓸 현금이 환매 필요액의 {r.cover_front15:.2f}배 · 7일 안에는 만기 자산까지 {r.cover_15_lu0:.2f}배','지급일별 현금과 만기 일정 확인',AMBER)
+    if len(gap):rules.append(f'다음 영업일 현금 부족 {len(gap)}종 전부')
     rising=f[(f.delta>0)&~f.data_issue]
     if len(rising):
-        code=rising.delta.idxmax()
-        row('발행사 집중',code,f'상위 5개 비중 {f.at[code,"delta"]:+.2%}p','비중이 커진 발행사와 편입 내역 확인',TEAL)
+        code=rising.delta.idxmax(); r=f.loc[code]
+        row('발행사 집중',code,f'상위 5개 발행사 비중 {r.prev5:.1%} → {r.top5:.1%} ({r.delta*100:+.2f}%p)','비중이 커진 발행사와 편입 내역 확인',TEAL)
+        rules.append('집중도 상승 폭 1위')
     bonds=f[(f.dur_gap>0)&(f.excess<0)]
     if len(bonds):
-        code=bonds.dur_gap.idxmax()
-        row('금리 민감도',code,f'지수 대비 듀레이션 +{f.at[code,"dur_gap"]:.2f}년','의도한 운용 범위와 성과 부진 요인 확인',BLUE)
-    if not rows:
+        code=bonds.dur_gap.idxmax(); r=f.loc[code]
+        row('금리 민감도',code,f'듀레이션이 지수보다 {r.dur_gap:.2f}년 길고 최근 1년 성과는 지수 대비 {r.excess*100:+.2f}%p','의도한 운용 범위와 성과 부진 요인 확인',BLUE)
+        rules.append('듀레이션 초과·성과 부진 1위')
+    issues=[]
+    for code in f.index[f.data_issue]:
+        r=f.loc[code]
+        why=('구성종목 합계가 설정금액과 다름' if pd.notna(r.cash_check) else '만기를 알 수 없는 신용물이 많음' if pd.notna(r.mat_id_rate) else '자료 이상')
+        issues.append(f'<a href="{href(0,code)}" target="_self">{esc(r.isu_nm)}</a>({why})')
+    if not rows and not issues:
         return ''
-    return '<div class="muted tasks"><strong>우선 확인할 상품</strong><small>상품을 선택하면 세부 지표를 볼 수 있습니다.</small>'+''.join(rows)+'</div>'
+    out='<div class="muted tasks"><strong>우선 확인할 상품</strong><small>'+(' · '.join(rules) if rules else '해당 상품 없음')+' · 상품명을 누르면 세부 지표로 이동합니다.</small>'+''.join(rows)
+    if issues:
+        out+='<p class="issues">공시 자료 이상 '+str(len(issues))+'종: '+', '.join(issues)+'. 상품의 위험 신호가 아니라 공시 자료 불일치이며, 이 상품들의 수치는 참고용입니다.</p>'
+    return out+'</div>'
 
 def overview(f,prev):
     valid=f[f.test_days_250>=250]
