@@ -16,7 +16,11 @@
 .rv .label{font-size:14px;color:#233f58;font-weight:600}
 .rv .tile small{margin-top:auto}
 .rv .panel strong{font-size:17px;letter-spacing:-.4px}
-.rv .panel.typed{border-top:3px solid var(--tone)}
+.rv .panel.typed{background:#fafbfd;box-shadow:none;border-color:#e3e9f0}
+.rv .panel.typed strong{font-size:15.5px}
+.rv .tile{box-shadow:0 3px 10px #192b440d}
+.rv .section{margin:26px 0 -4px;font-size:15px;font-weight:750;color:#173a5b}
+.rv .section small{margin-left:8px;font-size:12.5px;font-weight:500;color:#5b6b7c}
 .rv .eyebrow{font-size:12.5px;font-weight:750;color:var(--tone);margin-bottom:3px}
 .rv .line.wide{grid-template-columns:minmax(0,1.4fr) minmax(40px,.8fr) 150px}
 .rv .hint.issues a{text-decoration:underline!important}
@@ -74,5 +78,8 @@
 .rv .line.wide .track{display:none}
 .rv .count{padding:4px 7px;font-size:12px}
 .rv .panel strong{font-size:15px}
+.rv .panel.typed strong{font-size:14px}
+.rv .section{margin:18px 0 -2px;font-size:14px}
+.rv .section small{display:block;margin:2px 0 0}
 .rv .inline{gap:6px}
 }

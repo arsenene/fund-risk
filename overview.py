@@ -137,7 +137,8 @@ def overview(f,prev):
             cards[2]=tile(AMBER,'유동성위험',pct(-y.median()),'5거래일 좌수 증감률 중앙값',f'관측 가능 {len(y)}종',href(1,mode='flow'))
         else:
             cards[2]=tile(AMBER,'유동성위험','—','충당비율 산출 대상 외','단기자금 실물형 기준','')
-    out='<div class="tiles">'+''.join(cards)+'</div><div class="pair">'
+    out='<div class="tiles">'+''.join(cards)+'</div>'
+    out+='<div class="section">위험 유형별 상위 5종<small>카드 숫자의 근거입니다 · 상품명을 누르면 상세 화면으로 이동합니다</small></div><div class="pair">'
     # 시장위험
     out+=panel('VaR 초과 횟수가 많은 상품','최근 250개 관측 · 1일 99% VaR를 넘은 손실 횟수',
                rank(valid[valid.exc_250>0],'exc_250',False,BLUE,show=lambda r:f'{r.exc_250:.0f}회'),
