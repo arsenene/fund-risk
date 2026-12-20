@@ -2,7 +2,7 @@
 from io import BytesIO
 import pandas as pd
 import streamlit as st
-from risk_monitor import read_file, data, fmt, table, BAD, RED, GOLD, TEAL, SLATE
+from risk_review import annotations, read_file, data, fmt, table, BAD, RED, GOLD, TEAL, SLATE
 
 MANAGERS = {'KODEX':'삼성자산운용','TIGER':'미래에셋자산운용','RISE':'KB자산운용',
     'ACE':'한국투자신탁운용','WON':'우리자산운용','1Q':'하나자산운용','PLUS':'한화자산운용',
@@ -17,10 +17,11 @@ def manager(frame,key,initial='전체'):
     return frame.copy() if chosen=='전체' else frame.loc[labels==chosen].copy()
 
 def get_report(s,drivers,h):
-    s=s.copy()
+    s=annotations(s)
     s['label']=s.label.replace({'순부채 비중(음수 원화현금)':'음수 원화현금 비중'})
     s['diff']=s.value-s.prev_value
     s['reason']=s.reason.fillna('')
+    s.loc[s['검증'],'reason']='신규 데이터 이상 동반 · 원자료 확인 필요'
     cash=h[h.compst_cd.eq('KRD010010001')].merge(s[['etf_cd','isu_nm']].drop_duplicates(),on='etf_cd')
     extra=pd.DataFrame(dict(isu_nm=cash.isu_nm,metric='cash_w',label='원화현금 비중',value=cash.w_now,
         prev_value=cash.w_prev,diff=cash.delta,status='참고',prev_status='참고',change='—',unit='ratio',reason=''))
@@ -36,6 +37,7 @@ def get_report(s,drivers,h):
         def add(label,text): notes.append([name,label,text])
         by=g.set_index('metric')
         new=g[g.change.eq('신규 초과')]
+        if g['검증'].any():add('자료 우선 확인','해당 상품에서 신규 데이터 이상도 감지되었습니다. 원자료 대조 후 모의 초과 여부를 재확인합니다.')
         if len(new):add('신규 모의 초과',' · '.join(new.label)+' — 기초 자료와 변동 사유 확인')
         if 'cover_15_lu0' in by.index and 'issuer_top5' in by.index:
             a,b=by.loc['cover_15_lu0'],by.loc['issuer_top5']
@@ -110,7 +112,7 @@ def report(card,ctitle,kpis):
     stats=[('신규 초과',s.change.eq('신규 초과').sum(),'직전 대비',RED),('현재 초과',s.status.eq('초과').sum(),'지속 포함',GOLD),('초과 해소',s.change.eq('해소').sum(),'주의로 완화 포함',TEAL),('자료 확인',s.status.isin(BAD).sum(),'데이터 부족·판단 보류',SLATE)]
     kpis([(a,f'{v}건',hint,color) for a,v,hint,color in stats])
     caveat='15% 전액 현금 환매, 양수 원화현금 전액 인정·음수 미차감, 만기 미상분 제외, Repo 조달 제외. 실제 지급 방식과 다를 수 있습니다.'
-    summary=pd.DataFrame([('보고 대상',title),('비교 기준일',prev+' → '+today),('점검 범위',f'{s.etf_cd.nunique()}종 · 모의 기준, 실제 규정 준수 판정 아님')]+[(a,f'{v}건 ({hint})') for a,v,hint,_ in stats]+[('유동성 가정',caveat),('자료','KRX 구성종목 기반 추정. 비중 변화는 매매 원인을 확정하지 않습니다.')],columns=['항목','내용'])
+    summary=pd.DataFrame([('보고 대상',title),('비교 기준일',prev+' → '+today),('점검 범위',f'{s.etf_cd.nunique()}종 · 모의 기준, 실제 규정 준수 판정 아님')]+[(a,f'{v}건 ({hint})') for a,v,hint,_ in stats]+[('유동성 가정',caveat),('미세 변동','이미 초과인 지표가 0.5%p·5일·0.05배 미만으로 움직이면 악화·개선이 아닌 유지로 분류합니다.'),('자료','KRX 구성종목 기반 추정. 비중 변화는 매매 원인을 확정하지 않습니다.')],columns=['항목','내용'])
     h['상품']=h.etf_cd.map(names)
     def weights(z,cols):
         return z[cols+['w_prev','w_now','delta']].rename(columns={'issuer':'발행사','compst_cd':'종목코드','compst_nm':'종목','status':'변동','w_prev':'직전 비중','w_now':'현재 비중','delta':'비중 변동'})

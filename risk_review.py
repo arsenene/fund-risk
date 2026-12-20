@@ -36,10 +36,17 @@ def table(d,colors=()):
         return f'color:{color};font-weight:bold;background-color:{color}11' if color else ''
     st.dataframe(d.style.map(paint,subset=list(colors)) if colors else d, hide_index=True,width='stretch',height=min(386,38+35*len(d)))
 
-def review(card,ctitle,kpis):
+def annotations(s):
+    x=s.copy()
+    # 변화 분류·자료 확인 표시는 src/monitor.py가 CSV에 기록한 값을 그대로 쓴다(보고서와 같은 기준)
+    x['검증']=x['data_check'].fillna('').astype(str).ne('') if 'data_check' in x.columns else False
+    return x
+
+def review(card,ctitle,kpis,go_to):
     parts=data(['check_snapshot','limits_config','check_drivers','check_holdings'])
     if parts is None:return
     s,cfg,drivers,holdings=parts
+    s=annotations(s)
     all_checks=s.copy()
     asof=s['asof'].max()
     s=s[s['asof']==asof].copy()
@@ -56,18 +63,27 @@ def review(card,ctitle,kpis):
     order=['신규 초과','초과 악화','신규 주의','신규 이상','초과 개선','해소','유지']
     s['priority']=s.change.map({v:i for i,v in enumerate(order)}).fillna(9)
     s=s.sort_values(['priority','isu_nm']).reset_index(drop=True)
-    from report_export import manager
+    from risk_export import manager
     s=manager(s,"monitor_manager")
     left,right=st.columns(2)
     cat=left.selectbox('상품 유형',['전체']+sorted(s.sub_category.dropna().unique()),key='monitor_category_'+st.session_state.monitor_manager)
     if cat!='전체':s=s[s.sub_category==cat]
-    selected=st.selectbox('상품 선택',['전체']+list(s.isu_nm.unique()),key='check_product_'+st.session_state.monitor_manager+cat)
+    target=st.query_params.get('etf','')
+    products=['전체']+list(s.isu_nm.unique())
+    prior_name=s.loc[s.etf_cd==target,'isu_nm']
+    selected=st.selectbox('상품 선택',products,index=products.index(prior_name.iloc[0]) if len(prior_name) else 0,key='check_product_'+st.session_state.monitor_manager+cat+target)
     if selected!='전체':s=s[s.isu_nm==selected]
-    metric=right.selectbox('점검 지표',['전체']+sorted(s.label.unique()),key='monitor_metric_'+st.session_state.monitor_manager+cat+selected)
+    metrics=['전체']+sorted(s.label.unique())
+    focused=s[(s.etf_cd==target)&(s.metric==st.query_params.get('metric',''))]
+    metric=right.selectbox('점검 지표',metrics,index=metrics.index(focused.label.iloc[0]) if len(focused) else 0,key='monitor_metric_'+st.session_state.monitor_manager+cat+selected)
     if metric!='전체':s=s[s.label==metric]
     kpis([(title,f'{s.change.eq(key).sum()}건',hint,color) for title,key,hint,color in [
         ('신규 초과','신규 초과','모의 한도 기준',RED),('초과 악화','초과 악화','기존 초과 중 악화',GOLD),
         ('신규 이상','신규 이상','자료 확인 필요',SLATE),('초과 해소','해소','주의로 완화 포함',TEAL)]])
+    flagged=s[s['검증'] & s.change.eq('신규 초과')]
+    if len(flagged):
+        st.warning(f"신규 초과 중 {len(flagged)}건은 신규 데이터 이상이 동반됐습니다. 원자료 확인 후 해석하세요.")
+    st.caption('이미 초과인 지표가 0.5%p·5일·0.05배 미만으로 움직인 경우는 악화·개선이 아니라 유지로 분류합니다. 모의 한도 판정은 유지됩니다.')
     with card():
         ctitle('점검 대상 선별','신규 이상은 직전 대비 새로 감지한 데이터 문제입니다. 자료 확인에는 기존 데이터 부족과 판단 보류도 포함합니다.')
         mode=st.radio('표시 범위',['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],horizontal=True,index=0 if s.change.isin(['신규 초과','신규 이상']).any() else 5,key='monitor_view_'+st.session_state.monitor_manager+cat+selected+metric)
@@ -76,15 +92,19 @@ def review(card,ctitle,kpis):
         if x.empty:
             st.info('선택한 조건에 해당하는 항목이 없습니다.')
         else:
-            display=pd.DataFrame({'상품':x.isu_nm,'변화':x.change,'현재 판정':x.status,'점검 지표':x.label})
+            display=pd.DataFrame({'상품':x.isu_nm,'변화':x.change.where(~x['검증'],x.change+' · 자료 확인'),'현재 판정':x.status,'점검 지표':x.label})
             for key,label in [('prev_value','직전'),('value','현재'),('warn','경보선'),('limit','모의 한도')]:
                 display[label]=[fmt(v,units.get(m)) for v,m in zip(x[key],x.metric)]
             table(display,['현재 판정','변화'])
             i=st.selectbox('상세 점검',list(x.index),format_func=lambda j:f'{x.at[j,"isu_nm"]} · {x.at[j,"label"]} · {x.at[j,"change"]}',key='monitor_detail_'+st.session_state.monitor_manager+cat+selected+metric+mode)
             row=x.loc[i]
+            st.button('이 상품의 정기 보고자료 만들기 →',on_click=go_to,args=(5,row.etf_cd),key='open_report_'+row.etf_cd,type='primary')
             u=units.get(row.metric)
             st.write(f"**{row.isu_nm}**　{fmt(row.prev_value,u)} → {fmt(row.value,u)}　·　{row.get('prev_status','—')} → {row.status}")
             if pd.notna(row.get('reason')):st.info(row.reason)
+            if row['검증'] and row.metric!='cash_check':
+                for issue in all_checks[(all_checks.etf_cd==row.etf_cd)&all_checks.change.eq('신규 이상')&~all_checks.metric.eq('cash_check')].itertuples():
+                    st.warning(f'자료 확인 필요 · {issue.reason}')
             issues=all_checks[(all_checks.etf_cd==row.etf_cd)&(all_checks.metric=='cash_check')&(all_checks.status=='데이터부족')]
             if len(issues) and row.metric!='cash_check':
                 st.warning(f"구성금액과 설정현금액의 차이 {fmt(issues.iloc[0].value)} · 해당 상품은 원자료 대조가 필요합니다.")
@@ -116,7 +136,7 @@ def alerts(card,ctitle,kpis,style,chart):
     d.bas_dd=pd.to_datetime(d.bas_dd)
     st.caption(f"실물 단기자금 {d.etf_cd.nunique()}종 · {d.bas_dd.min():%Y.%m.%d} ~ {d.bas_dd.max():%Y.%m.%d} · 상품별 관측 시작일은 다릅니다.")
     st.info("5거래일 감소율은 5%부터 주의, 10%부터 경보입니다. 20거래일은 각각 10%, 15%입니다.")
-    from report_export import manager
+    from risk_export import manager
     d=manager(d,"flows_manager")
     names=d.drop_duplicates('etf_cd').set_index('etf_cd').isu_nm.to_dict()
     codes=sorted(names,key=lambda k:(k!='488770',names[k]))

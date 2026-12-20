@@ -45,6 +45,8 @@ CONFIG = [
 ]
 MIN_ID_RATE = 0.80      # 만기 식별률 데이터 경보선
 CASH_GAP_TOL = 0.01     # (증권+원화현금)/설정현금액 차이 허용치
+# 초과 상태에서 이보다 작은 변동은 악화·개선으로 보지 않고 유지로 둔다(경보 남발 방지)
+MATERIAL = {"ratio": 0.005, "days": 5.0, "x": 0.05}
 FLOW_RULES = {5: (0.05, 0.10), 20: (0.10, 0.15)}   # 창: (주의, 경보)
 BT_THRESH = {5: (0.05, 0.10, 0.12, 0.15, 0.20), 20: (0.10, 0.15, 0.20, 0.25)}
 
@@ -61,13 +63,13 @@ def worse(a, b, direction):
     return (a > b) if direction == "high_bad" else (a < b)
 
 
-def change(st, pst, v, pv, direction):
+def change(st, pst, v, pv, direction, unit="ratio"):
     if st in ("판단보류", "데이터부족", "해당없음") or pst is None or pst in ("판단보류", "데이터부족", "해당없음"):
         return "비교불가" if pst is None or st != pst else "유지"
     if st == "초과" and pst != "초과":
         return "신규 초과"
     if st == "초과":
-        if pd.notna(v) and pd.notna(pv) and v != pv:
+        if pd.notna(v) and pd.notna(pv) and abs(v - pv) >= MATERIAL[unit]:
             return "초과 악화" if worse(v, pv, direction) else "초과 개선"
         return "유지"
     if pst == "초과":
@@ -118,7 +120,7 @@ def build_snapshot():
             v, s, reason = evaluate(r)
             pv, ps, _ = evaluate(p) if p is not None else (np.nan, None, "")
             o.update(value=v, status=s, reason=reason, prev_value=pv, prev_status=ps,
-                     change=change(s, ps, v, pv, d) if p is not None else "비교불가")
+                     change=change(s, ps, v, pv, d, unit) if p is not None else "비교불가")
             rows.append(o)
         # 데이터 품질 행(판정과 별개)
         idr, gap = r.get("mat_id_rate"), r.get("cash_check")
@@ -136,7 +138,12 @@ def build_snapshot():
                          "value": v, "status": "데이터부족" if bad else "정상", "reason": why if bad else "",
                          "prev_value": pvv, "prev_status": None if pd.isna(pvv) else ("데이터부족" if pbad else "정상"),
                          "change": "비교불가" if pd.isna(pvv) else ("유지" if bool(bad) == bool(pbad) else ("신규 이상" if bad else "해소"))})
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    # 구성금액 불일치가 있는 상품의 초과·악화는 자료 확인 후 재판정 대상으로 표시
+    gap_bad = set(df.loc[(df.metric == "cash_check") & (df.status == "데이터부족"), "etf_cd"])
+    df["data_check"] = np.where(df.etf_cd.isin(gap_bad) & df.change.isin(["신규 초과", "초과 악화"]),
+                                "구성금액 불일치(자료 확인 후 재판정)", "")
+    return df
 
 
 def build_drivers():
