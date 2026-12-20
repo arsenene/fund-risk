@@ -308,10 +308,6 @@ if page=="종합 현황":
     finds.append(('환매대금을 제때 지급할 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
                   '15% 전액 현금 환매 가정에서 7일 안에는 자금이 충분했지만, 다음 영업일까지는 부족했습니다.',
                   f'실물 단기자금 {len(S)}종 · {asof} 구성 기준 · 결과는 지급일 가정에 따라 달라짐','유동성 점검'))
-    ctitle('분석 사례','공시자료와 모형 가정으로 분석한 대표 사례입니다. 아래 정기 점검 결과와는 별개이며, 카드를 누르면 근거 화면으로 이동합니다.')
-    st.markdown('<div class="finds">'+''.join(
-        f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">{so}</span><span class="go">{g} ›</span></a>'
-        for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
     ctitle(f'이번 정기 점검 ({checks.prev_asof.max().replace("-",".")} → {asof})',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 건수는 ETF 수가 아니라 상품×지표 단위입니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
           ('신규 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
@@ -347,6 +343,10 @@ if page=="종합 현황":
         b1,b2,_=st.columns([1,1,2])
         b1.button('전체 점검 결과 보기 →',on_click=go_to,args=(1,),type='primary',use_container_width=True)
         b2.button('정기 보고자료 보기 →',on_click=go_to,args=(6,),use_container_width=True)
+    ctitle('분석 사례','공시자료와 모형 가정으로 분석한 대표 사례입니다. 위 정기 점검 결과와는 별개이며, 카드를 누르면 근거 화면으로 이동합니다.')
+    st.markdown('<div class="finds">'+''.join(
+        f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">{so}</span><span class="go">{g} ›</span></a>'
+        for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
     ctitle('업무별 상세 화면','확인하고 싶은 질문을 누르면 해당 화면으로 이동합니다.')
     items=[('어떤 상품이 기준을 넘었나?','정기 점검 · 원인 발행사·종목','?p=4&mode=monitor'),
            ('시장이 움직이면 얼마나 잃나?','일별 모니터링 · VaR·CVaR·DV01','?p=2&mode=var'),
