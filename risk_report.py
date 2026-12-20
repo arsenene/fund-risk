@@ -135,8 +135,8 @@ def show(proc,day,card,ctitle):
             c=f.dropna(subset=['cover_front15'])
             if len(c):
                 low=c[c.cover_front15<1]; gap=low[low.cover_15_lu0>=1]
-                over=c[c.known7<c.obs_worst5d]
-                st.write(f'**유동성위험**　내일 확보분이 15%에 못 미치는 상품 {len(low)}/{len(c)}종 · 그중 7일 안에는 15% 이상 확보 {len(gap)}종 · 7일 확보분이 역대 최악 5일 유출보다 작은 상품 {len(over)}종. 지급일별 현금 내역을 확인하세요.')
+                over=c[c.known7<c.obs_worst5d]; nobs=c.obs_worst5d.notna().sum()
+                st.write(f'**유동성위험**　내일 확보분이 15%에 못 미치는 상품 {len(low)}/{len(c)}종 · 그중 7일 안에는 15% 이상 확보 {len(gap)}종 · 역대 최악 5일 유출이 산출된 {nobs}종 중 7일 확보분이 그보다 작은 상품 {len(over)}종. 지급일별 현금 내역을 확인하세요.')
             for label,col,pick in [('상위 5개 발행사 집중도 최고','top5','max'),('집중도 상승 폭 최대','d5','max'),('지수 대비 초과수익률 최저','excess','min')]:
                 x=f[col]
                 if col in ('top5','d5'):x=x[f.sub_category!='채권형']   # 종합 현황과 같이 단기자금 상품만 비교

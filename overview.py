@@ -11,7 +11,7 @@ BLUE, TEAL, AMBER, INDIGO = '#2364a6','#06796e','#a95716','#5d55a3'
 NAMES = {'issuer_top1':'최대 발행사 비중','issuer_top5':'상위 5개 발행사 비중',
          'cover_front15':'다음 영업일 충당비율','cover_15_lu0':'7일 충당비율',
          'spc_w':'유동화 관련 추정 비중','wam_eff_days':'추정 잔존일수',
-         'liab_w':'음수 원화현금 비중','swap_top1':'최대 스왑 상대방 비중',
+         'liab_w':'음수 순현금 비중(미지급금 초과)','swap_top1':'최대 스왑 상대방 비중',
          'cash_check':'구성금액 차이','mat_id_rate':'만기 식별률',
          'dur_gap':'지수 대비 듀레이션 차이','excess_250':'250일 초과수익률',
          'te_250':'추적오차','var_exc_250':'VaR 초과 횟수'}
@@ -159,7 +159,7 @@ def overview(f,prev):
         short=pool[pool.known7<pool.obs_worst5d]
         short=short.assign(g=short.obs_worst5d-short.known7).sort_values('g',ascending=False)
         top=short.iloc[0] if len(short) else None
-        worst=(f'7일 확보분이 그 상품의 역대 최악 5일 유출보다 작은 상품 {len(short)}종 · 차이 최대 {esc(top.isu_nm)}(7일 {top.known7:.1%}, 역대 최악 {top.obs_worst5d:.1%}).') if len(short) else '7일 확보분이 모두 각 상품의 역대 최악 5일 유출 이상입니다.'
+        worst=(f'이 {len(pool)}종 중 7일 확보분이 그 상품의 역대 최악 5일 유출보다 작은 상품 {len(short)}종 · 차이 최대 {esc(top.isu_nm)}(7일 {top.known7:.1%}, 역대 최악 {top.obs_worst5d:.1%}).') if len(short) else '7일 확보분이 모두 각 상품의 역대 최악 5일 유출 이상입니다.'
         out+=panel('내일 쓸 수 있는 자산이 적은 상품','순자산 대비 · 가정 환매 15%',
                    rank(pool,'avail_front',True,AMBER,show=lambda r:f'내일 {r.avail_front:.1%} · 7일 {r.known7:.1%}',scale=REDEEM,wide=True),
                    ('7일 안에는 15% 이상 확보되는 상품 중 내일 확보분이 적은 순서입니다. ' if len(liq) else '')+worst,'유동성위험',AMBER)
@@ -266,6 +266,10 @@ def detail(code,f,tests,csv,day):
     items=''
     for a in tests.itertuples():
         if a.metric in ('var_exc_250','excess_250') or pd.isna(a.value) or pd.isna(a.prev_value): continue
+        if a.metric in ('cover_front15','cover_15_lu0'):   # 카드와 같은 단위(순자산 대비 %)
+            label='내일 쓸 수 있는 자산' if a.metric=='cover_front15' else '7일 안 확보 자산'
+            items+=stat(label,f'{a.prev_value*REDEEM:.1%} → {a.value*REDEEM:.1%}')
+            continue
         items+=stat(NAMES.get(a.metric,a.label),fmt(a.prev_value,a.unit)+' → '+fmt(a.value,a.unit))
     if bond:
         items+='<small>점검표의 듀레이션 차이와 추적오차는 각 기준일 직전 250개 관측으로 비교합니다.</small>'

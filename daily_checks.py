@@ -54,8 +54,8 @@ def review(card,ctitle,kpis,go_to):
     st.caption(f'{prior or "직전 기준일"} → {asof}  ·  상품과 지표의 조합을 한 건으로 집계합니다.')
     names=dict(zip(cfg.metric,cfg.label))
     units=dict(zip(cfg.metric,cfg.unit))
-    cfg['label']=cfg.label.replace({'순부채 비중(음수 원화현금)':'음수 원화현금 비중'})
-    s['label']=s.label.replace({"순부채 비중(음수 원화현금)":"음수 원화현금 비중"})
+    cfg['label']=cfg.label.replace({'순부채 비중(음수 원화현금)':'음수 순현금 비중(미지급금 초과)'})
+    s['label']=s.label.replace({"순부채 비중(음수 원화현금)":"음수 순현금 비중(미지급금 초과)"})
     s['change']=s.change.fillna('비교 불가')
     s.loc[s.metric.eq('liab_w'),'value']=s.loc[s.metric.eq('liab_w'),'value'].abs()
     s.loc[s.status.eq('해당없음'),'change']='해당없음'
@@ -130,7 +130,7 @@ def review(card,ctitle,kpis,go_to):
                     st.caption('비중 변동 폭 순서입니다. 편입·편출 기록만으로 매매 여부를 판단할 수 없습니다.')
                     z=z.sort_values('delta',key=lambda a:a.abs(),ascending=False)
                     table(pd.DataFrame({'종목':z.compst_nm,'변동':z.status,'증감':z.delta.map(lambda v:fmt(v,sign=True)),'현재':z.w_now.map(fmt),'직전':z.w_prev.map(fmt),'발행사':z.issuer,'구간':z.bucket,'잔존일':z.days,'코드':z.compst_cd}))
-                    st.caption('LIAB는 음수 원화현금입니다. 실제 부채의 구성이나 지급 일정은 확인되지 않았습니다.')
+                    st.caption('LIAB는 음수 순현금(미지급금이 현금보다 많은 부분)입니다. 실제 부채의 구성이나 지급 일정은 확인되지 않았습니다.')
             else:st.caption('해당 지표에 연결된 종목 자료가 없습니다.')
     with st.expander('지표별 모의 기준 보기'):
         table(pd.DataFrame({'지표':cfg.label,'적용 대상':cfg.applies_to,'방향':cfg.direction.replace({'high_bad':'높을수록 위험','low_bad':'낮을수록 위험'}),'경보선':[fmt(v,u) for v,u in zip(cfg.warn,cfg.unit)],'한도':[fmt(v,u) for v,u in zip(cfg.limit,cfg.unit)]}))
