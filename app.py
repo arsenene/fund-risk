@@ -217,8 +217,8 @@ from urllib.parse import urlencode
 import daily_checks as monitor_ui
 
 # Keep the old numeric links independent of the position in the menu.
-PAGES = ["종합 현황","정기 점검","일별 모니터링","성과분석","유동성 점검","위기상황 테스트","정기 보고"]
-ROUTES = [('0',''),('4','monitor'),('2','monitor'),('6',''),('1',''),('3',''),('4','report')]
+PAGES = ["종합 현황","정기 점검","시장위험","성과분석","유동성위험","위기상황 테스트","정기 보고"]
+ROUTES = [('0',''),('4','monitor'),('2','var'),('6',''),('1',''),('3',''),('4','report')]
 def go_to(index,etf='',metric=''):
     p,mode=ROUTES[index]
     st.session_state.risk_nav=PAGES[index]
@@ -233,7 +233,8 @@ def change_page():
 
 q=st.query_params.get('p','0')
 mode=st.query_params.get('mode','')
-idx={'0':0,'1':4,'2':2,'3':5,'4':6 if mode=='report' else 1,'5':5,'6':3}.get(q,0)
+# 예전 주소 호환: ?p=2(유출 경보)는 유동성위험으로, ?p=2&mode=var는 시장위험으로 연결
+idx={'0':0,'1':4,'2':2 if mode=='var' else 4,'3':5,'4':6 if mode=='report' else 1,'5':5,'6':3}.get(q,0)
 if st.session_state.get('risk_nav') not in PAGES:
     st.session_state.risk_nav=PAGES[idx]
 page=st.segmented_control("화면",PAGES,key='risk_nav',on_change=change_page,
@@ -307,7 +308,7 @@ if page=="종합 현황":
     ok7=S[S.cover_15_lu0>=1]; gap1=ok7[ok7.cover_front15<1]
     finds.append(('환매대금을 제때 지급할 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
                   '15% 전액 현금 환매 가정에서 7일 안에는 자금이 충분했지만, 다음 영업일까지는 부족했습니다.',
-                  f'실물 단기자금 {len(S)}종 · {asof} 구성 기준 · 결과는 지급일 가정에 따라 달라짐','유동성 점검'))
+                  f'실물 단기자금 {len(S)}종 · {asof} 구성 기준 · 결과는 지급일 가정에 따라 달라짐','환매 대응 여력'))
     ctitle(f'이번 정기 점검 ({checks.prev_asof.max().replace("-",".")} → {asof})',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 건수는 ETF 수가 아니라 상품×지표 단위입니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
           ('신규 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
@@ -349,10 +350,10 @@ if page=="종합 현황":
         for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
     ctitle('업무별 상세 화면','확인하고 싶은 질문을 누르면 해당 화면으로 이동합니다.')
     items=[('어떤 상품이 기준을 넘었나?','정기 점검 · 원인 발행사·종목','?p=4&mode=monitor'),
-           ('시장이 움직이면 얼마나 잃나?','일별 모니터링 · VaR·CVaR·DV01','?p=2&mode=var'),
-           ('자금이 빠르게 빠지는 상품은?','일별 모니터링 · 유출 경보','?p=2&mode=monitor'),
+           ('시장이 움직이면 얼마나 잃나?','시장위험 · VaR·CVaR·DV01·백테스트','?p=2&mode=var'),
+           ('자금이 빠르게 빠지는 상품은?','유동성위험 · 자금 유출 모니터링','?p=1&mode=flow'),
            ('수익·손실은 어디서 났나?','성과분석 · 기초지수 대비·요인 분해','?p=6'),
-           ('내일 환매대금을 낼 수 있나?','유동성 점검 · 지급일별 충당','?p=1'),
+           ('내일 환매대금을 낼 수 있나?','유동성위험 · 환매 대응 여력','?p=1'),
            ('위기가 겹치면 괜찮은가?','위기상황 테스트 · 결합 충격·2022 재현','?p=3'),
            ('무엇을 보고하나?','정기 보고 · 점검 의견·Excel','?p=4&mode=report'),
            ('채권형은 지수와 다르게 운용되나?','정기 점검 · 채권형 점검표','?p=4&mode=bond')]
@@ -360,170 +361,170 @@ if page=="종합 현황":
     st.markdown('<div class="jobs">'+links+'</div>',unsafe_allow_html=True)
     st.caption(f'공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 시세는 {asof}까지 사용합니다.')
 
-elif page == "유동성 점검":
-    phead("유동성 위험", "환매 가정별 자금 충당 여부",
-          "7일 누적 기준으로, 만기 전 매각 없이 현금·단기 만기 자산(L1+L2)과 만기 미상분 중 7일 내 만기분으로 환매를 감당할 수 있는지 봅니다.")
-    st.caption("양수 원화현금은 전액 가용, 음수는 별도 표시합니다.")
-    with card():
-        ctitle("가정 설정 · 7일 누적")
-        a, b, c, d = st.columns(4)
-        r = a.slider("환매율 (7일 누적)", 5, 30, 15, 1, format="%d%%") / 100
-        p = b.slider("만기 미상분 중 7일 내 만기", 0, 100, 0, 5, format="%d%%") / 100
-        cash = c.slider("현금 환매 비중", 25, 100, 100, 5, format="%d%%") / 100
-        grp = d.selectbox("유형", ["전체", "머니마켓", "단기채"])
-
-    T = reports.manager(S if grp == "전체" else S[S["유형"] == grp],"liq_manager")
-    known = T["L1"] + T["L2"]
-    keep = 1 - r * (1 - cash)  # 바스켓(현물) 지급분이 모든 자산을 같은 비율로 덜어 간다는 모형 가정
-    need = r * cash
-    T["cover"] = (known + p * T["LU"]) * keep / need
-    lo, hi = known * keep / need, (known + T["LU"]) * keep / need
-    T["판정"] = ["확인분만으로 충당" if l >= 1 else ("미상분 모두 넣어도 부족" if h < 1 else "가정에 따라 달라짐")
-                for l, h in zip(lo, hi)]
-    T["필요 최소 LU 만기 비중"] = ((need / keep - known) / T["LU"]).where(T["LU"] > 0).clip(lower=0)
-    T.loc[T["판정"] != "가정에 따라 달라짐", "필요 최소 LU 만기 비중"] = float("nan")
-
-    kpis([
-        ("현재 가정에서 충당", f"{(T['cover'] >= 1).sum()} / {len(T)}종", "충당비율 1배 이상", BLUE),
-        ("확인분만으로 충당", f"{(T['판정'] == '확인분만으로 충당').sum()}종", "만기 미상분 없이도 1배 이상", GOOD),
-        ("가정에 따라 달라짐", f"{(T['판정'] == '가정에 따라 달라짐').sum()}종", "만기 자료 확인 우선 대상", WARN),
-        ("미상분 모두 넣어도 부족", f"{(T['판정'] == '미상분 모두 넣어도 부족').sum()}종", "만기 전 매각 또는 조달 필요", CRIT),
-    ])
-
-    bars=[(label,int(T["판정"].eq(label).sum()),col) for label,col in [('확인분만으로 충당','#147b73'),('가정에 따라 달라짐','#e8a32b'),('미상분 모두 넣어도 부족','#c95055')]]
-    strips=''.join(f'<i style="flex:{n};background:{col}"></i>' for _,n,col in bars if n)
-    st.markdown(f'<div class="bar" style="margin:0 0 6px" aria-hidden="true">{strips}</div>',unsafe_allow_html=True)
-    st.caption("왼쪽부터 확인분으로 충당 · 만기 가정에 따라 달라짐 · 미상분을 모두 넣어도 부족 순입니다. 비중은 선택한 상품 수 기준입니다.")
-    right, left = st.columns([1, 1.55])
-    with left, card():
-        T = T.sort_values("cover", ascending=True)
-        liq_key = f"liq_sel_{grp}_{st.session_state.liq_manager}"
-        sel = st.session_state.get(liq_key) or T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
-        if sel not in T["isu_nm"].values:
-            sel = T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
-        ctitle("상품별 충당비율", "파란 막대가 선택한 상품 · 점선은 1.0배(충당 기준) · 3배 초과는 막대 끝에 실제 값")
-        XMAX = 3.0
-        fig = go.Figure(go.Bar(
-            x=T["cover"].clip(upper=XMAX), y=T["isu_nm"], orientation="h",
-            marker=dict(color=[BLUE if n == sel else GRAY for n in T["isu_nm"]], line=dict(width=0)),
-            text=[f"{v:.1f}배 ▸" if v > XMAX else "" for v in T["cover"]], textposition="inside",
-            insidetextanchor="end", textfont=dict(color=INK, size=11),
-            customdata=pd.DataFrame({"a": known.loc[T.index], "lu": T["LU"], "j": T["판정"], "c": T["cover"]}).values,
-            hovertemplate="<b>%{y}</b><br>충당비율 %{customdata[3]:.2f}배<br>L1+L2 %{customdata[0]:.1%} · 만기 미상 %{customdata[1]:.1%}"
-                          "<br>%{customdata[2]}<extra></extra>",
-        ))
-        fig.add_vline(x=1, line=dict(color="#475467", width=1, dash="dot"))
-        style(fig, h=max(380, 17 * len(T) + 40), x_title="충당비율 (배)")
-        fig.update_layout(uniformtext=dict(minsize=10, mode="show"))
-        fig.update_xaxes(showgrid=True, gridcolor=GRID, range=[0, XMAX * 1.02])
-        fig.update_yaxes(tickfont=dict(size=11))
-        chart(fig)
-    with right:
-        with card():
-            ctitle("상품 상세")
-            sel = st.selectbox("상품", T.sort_values("aum", ascending=False)["isu_nm"].tolist(), key=liq_key,
-                               label_visibility="collapsed")
-            s = T[T["isu_nm"] == sel].iloc[0]
-            ok = s["cover"] >= 1
-            now = ("현재 가정에서 충당", GOOD, "#e7f7ea") if ok else ("현재 가정에서 부족", CRIT, "#fdecec")
-            robust = {"확인분만으로 충당": "만기 미상 자산의 만기와 관계없이 충당됩니다.",
-                      "가정에 따라 달라짐": "만기 미상 자산의 실제 만기에 따라 판정이 바뀔 수 있습니다.",
-                      "미상분 모두 넣어도 부족": "만기 미상 자산이 모두 7일 안에 만기가 와도 부족합니다."}[s["판정"]]
-            st.markdown(
-                f'<div style="margin:6px 0 8px"><span class="pill" style="color:{now[1]};background:{now[2]}">{now[0]}</span></div>'
-                f'<div style="font-size:40px;font-weight:800;color:{NAVY};letter-spacing:-.02em">{s["cover"]:.2f}<span style="font-size:18px">배</span></div>'
-                f'<div class="cdesc">현재 가정에서의 충당비율</div>'
-                f'<div class="note" style="margin:2px 0 4px"><b>{s["판정"]}</b> · {robust}</div>',
-                unsafe_allow_html=True)
-            g = go.Figure()
-            for lab, v, col in (("L1 현금·국고", s["L1"], NAVY), ("L2 7일 내 만기", s["L2"], BLUE),
-                                ("L3 8~30일", s["L3"], "#84b9f3"), ("L4 30일 초과", s["L4"], "#cce3fd"), ("LU 만기 미상", s["LU"], ORANGE)):
-                g.add_bar(x=[v], y=[""], orientation="h", name=lab, marker=dict(color=col, line=dict(color="#fff", width=2)),
-                          hovertemplate=f"{lab} %{{x:.1%}}<extra></extra>")
-            style(g, h=130).update_layout(barmode="stack", showlegend=True, bargap=0.1,
-                                          legend=dict(y=-0.08, yanchor="top", x=0, traceorder="normal", font=dict(size=11)),
-                                          margin=dict(l=0, r=0, t=0, b=0))
-            g.update_xaxes(range=[0, 1+s["liab_w"]], showgrid=False, showticklabels=False, showline=False)
-            g.update_yaxes(showline=False)
-            chart(g)
-            need_txt = (f"만기 전 매각 없이 감당하려면 만기 미상분 중 <b>{pct(s['필요 최소 LU 만기 비중'])} 이상</b>이 7일 안에 만기가 와야 합니다."
-                        if pd.notna(s["필요 최소 LU 만기 비중"]) else "")
-            st.markdown(f'<div class="callout">순자산 {eok(s["aum"])} · L1+L2 {pct(s["L1"] + s["L2"])} · 만기 미상 {pct(s["LU"])}<br>{need_txt}</div>',
+elif page == "유동성위험":
+    lview=st.radio("유동성 보기",["환매 대응 여력","자금 유출 모니터링"],horizontal=True,index=1 if (mode=="flow" or q=="2") else 0,label_visibility="collapsed")
+    if lview=="자금 유출 모니터링":
+        def history_2025():
+            st.caption("일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
+            C = D["comp"].copy()
+            C["bas_dd"] = pd.to_datetime(C["bas_dd"])
+            C = C[C["bas_dd"] >= "2025-12-01"]  # 11/28은 일부 상품의 좌수 반영이 하루 늦어 제외
+            C = reports.manager(C,"history_manager")
+            order = C.groupby("isu_nm")["aum"].max().sort_values(ascending=False).index.tolist()
+            sel = st.selectbox("상품", order,key="history_product_"+st.session_state.history_manager)
+            X = C[C["isu_nm"] == sel].sort_values("bas_dd")
+            cut = st.radio("비교 종료일", ["전체 기간", "2025.12.30", "2026.01.02"], horizontal=True, index=1 if st.query_params.get("end")=="dec" else 0, key="history_cut")
+            if cut != "전체 기간":
+                X = X[X.bas_dd <= pd.Timestamp(cut)]
+            if X.empty:
+                st.info("이 기간에 공시 자료가 없습니다. 전체 기간을 선택하세요.")
+                return
+            base, last = X.iloc[0], X.iloc[-1]
+            st.caption(f"비교 기간 {base['bas_dd']:%Y.%m.%d} ~ {last['bas_dd']:%Y.%m.%d} · HHI는 발행사별 비중(%)의 제곱합으로, 높을수록 일부 발행사에 집중됩니다.")
+            X = X.assign(shr_idx=X["shrs"] / base["shrs"] - 1, known7=X["L1"] + X["L2"])
+            lastk = last["L1"] + last["L2"]
+            kpis([
+                ("상장좌수 변화", pct(last["shrs"] / base["shrs"] - 1), f"{base['bas_dd']:%m/%d} → {last['bas_dd']:%m/%d}", None),
+                ("7일 내 가용자산 추정", pct(lastk), f"{base['bas_dd']:%m/%d} {pct(base['L1'] + base['L2'])}", None),
+                ("상위 5개 발행사 비중", pct(last["top5_w"]), f"{base['bas_dd']:%m/%d} {pct(base['top5_w'])}", None),
+                ("발행사 HHI", f"{last['hhi']:.0f}", f"{base['bas_dd']:%m/%d} {base['hhi']:.0f}", None),
+            ])
+            panels = [(f"상장좌수 변화 ({base.bas_dd:%m/%d} 대비)", "shr_idx", ".0%"), ("7일 내 가용자산 추정 (L1+L2)", "known7", ".1%"),
+                      ("상위 5개 발행사 비중", "top5_w", ".1%"), ("발행사 HHI", "hhi", ",.0f")]
+            cols = st.columns(2)
+            for i, (title, col, fmt) in enumerate(panels):
+                with cols[i % 2], card():
+                    ctitle(title)
+                    f = go.Figure(go.Scatter(x=X["bas_dd"], y=X[col], mode="lines", line=dict(color=BLUE, width=2),
+                                             fill="tozeroy" if col != "shr_idx" else None, fillcolor="rgba(37,125,224,0.06)",
+                                             hovertemplate="%{x|%m/%d} %{y:" + fmt + "}<extra></extra>"))
+                    style(f, h=230, y_fmt=fmt)
+                    f.update_xaxes(tickformat="%m/%d")
+                    chart(f)
+            st.markdown('<div class="note">양수 원화현금 전액 인정·음수 미차감 가정입니다. 만기 미상 자산 비중이 크면 전체 유동성 완충분의 변화는 확정할 수 없고, 집중도 상승이 곧 신용위험 상승을 뜻하지도 않습니다.</div>',
                         unsafe_allow_html=True)
-            st.markdown(
-                f'<div class="note">참고(15% 환매·전액 현금·미상분의 7일 내 만기 0% 고정): 첫날 일시 청구 T+1 지급 {s["cover_front15"]:.2f}배, '
-                f'5일 분산 청구 {s["cover_even15"]:.2f}배. KODEX 머니마켓액티브 투자설명서의 지급 일정(청구 다음 영업일, T+1)을 모든 상품에 공통 적용했으며, 실제 지급 조건은 상품별로 다를 수 있습니다. Repo 조달은 반영하지 않았습니다.</div>',
-                unsafe_allow_html=True)
-            st.caption("아래 비교는 7일·15% 전액 현금 환매, 만기 미상분 제외 기준으로 고정됩니다.")
-            if s.cash_w>0:
-                st.write(f"원화현금 {s.cash_w:.1%} · 인정 비율별 충당비율")
-                st.write(f"0% → {s.cover_15_cashrec0:.2f}배　 50% → {s.cover_15_cashrec50:.2f}배　 100% → {s.cover_15_cashrec100:.2f}배")
-            elif s.liab_w>0:
-                st.write(f"음수 원화현금 {s.cash_w:.1%} · 전액 차감 시 {s.cover_15_liabded:.2f}배")
-            if pd.notna(s.cash_check) and abs(s.cash_check)>0.01:
-                st.warning(f"구성금액과 설정현금액 차이 {s.cash_check:.2%} · 원자료 확인 필요")
-    with st.expander("표로 보기"):
-        out = T[["isu_nm", "유형", "aum", "L1", "L2", "LU", "cover", "판정", "필요 최소 LU 만기 비중"]].sort_values("aum", ascending=False)
-        out = out.assign(aum=out["aum"].map(eok), **{c: out[c].map(pct) for c in ["L1", "L2", "LU", "필요 최소 LU 만기 비중"]},
-                         cover=out["cover"].map(lambda v: f"{v:.2f}배"))
-        st.dataframe(out.rename(columns={"isu_nm": "ETF", "aum": "순자산", "LU": "만기 미상", "cover": "충당비율"}),
-                     hide_index=True, width="stretch")
+            if st.toggle("표로 보기", key="history_table"):
+                st.dataframe(X[["bas_dd", "shrs", "aum", "L1", "L2", "LU", "top1_w", "top5_w", "hhi", "wam_eff_days", "n_hold"]]
+                             .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
 
-# =====================================================================
-elif page == "일별 모니터링":
-    def history_2025():
-        st.caption("일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
-        C = D["comp"].copy()
-        C["bas_dd"] = pd.to_datetime(C["bas_dd"])
-        C = C[C["bas_dd"] >= "2025-12-01"]  # 11/28은 일부 상품의 좌수 반영이 하루 늦어 제외
-        C = reports.manager(C,"history_manager")
-        order = C.groupby("isu_nm")["aum"].max().sort_values(ascending=False).index.tolist()
-        sel = st.selectbox("상품", order,key="history_product_"+st.session_state.history_manager)
-        X = C[C["isu_nm"] == sel].sort_values("bas_dd")
-        cut = st.radio("비교 종료일", ["전체 기간", "2025.12.30", "2026.01.02"], horizontal=True, index=1 if st.query_params.get("end")=="dec" else 0, key="history_cut")
-        if cut != "전체 기간":
-            X = X[X.bas_dd <= pd.Timestamp(cut)]
-        if X.empty:
-            st.info("이 기간에 공시 자료가 없습니다. 전체 기간을 선택하세요.")
-            return
-        base, last = X.iloc[0], X.iloc[-1]
-        st.caption(f"비교 기간 {base['bas_dd']:%Y.%m.%d} ~ {last['bas_dd']:%Y.%m.%d} · HHI는 발행사별 비중(%)의 제곱합으로, 높을수록 일부 발행사에 집중됩니다.")
-        X = X.assign(shr_idx=X["shrs"] / base["shrs"] - 1, known7=X["L1"] + X["L2"])
-        lastk = last["L1"] + last["L2"]
-        kpis([
-            ("상장좌수 변화", pct(last["shrs"] / base["shrs"] - 1), f"{base['bas_dd']:%m/%d} → {last['bas_dd']:%m/%d}", None),
-            ("7일 내 가용자산 추정", pct(lastk), f"{base['bas_dd']:%m/%d} {pct(base['L1'] + base['L2'])}", None),
-            ("상위 5개 발행사 비중", pct(last["top5_w"]), f"{base['bas_dd']:%m/%d} {pct(base['top5_w'])}", None),
-            ("발행사 HHI", f"{last['hhi']:.0f}", f"{base['bas_dd']:%m/%d} {base['hhi']:.0f}", None),
-        ])
-        panels = [(f"상장좌수 변화 ({base.bas_dd:%m/%d} 대비)", "shr_idx", ".0%"), ("7일 내 가용자산 추정 (L1+L2)", "known7", ".1%"),
-                  ("상위 5개 발행사 비중", "top5_w", ".1%"), ("발행사 HHI", "hhi", ",.0f")]
-        cols = st.columns(2)
-        for i, (title, col, fmt) in enumerate(panels):
-            with cols[i % 2], card():
-                ctitle(title)
-                f = go.Figure(go.Scatter(x=X["bas_dd"], y=X[col], mode="lines", line=dict(color=BLUE, width=2),
-                                         fill="tozeroy" if col != "shr_idx" else None, fillcolor="rgba(37,125,224,0.06)",
-                                         hovertemplate="%{x|%m/%d} %{y:" + fmt + "}<extra></extra>"))
-                style(f, h=230, y_fmt=fmt)
-                f.update_xaxes(tickformat="%m/%d")
-                chart(f)
-        st.markdown('<div class="note">양수 원화현금 전액 인정·음수 미차감 가정입니다. 만기 미상 자산 비중이 크면 전체 유동성 완충분의 변화는 확정할 수 없고, 집중도 상승이 곧 신용위험 상승을 뜻하지도 않습니다.</div>',
-                    unsafe_allow_html=True)
-        if st.toggle("표로 보기", key="history_table"):
-            st.dataframe(X[["bas_dd", "shrs", "aum", "L1", "L2", "LU", "top1_w", "top5_w", "hhi", "wam_eff_days", "n_hold"]]
-                         .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
-
-    view=st.radio("유출 분석",["일별 유출 경보","시장위험(VaR·DV01)"],horizontal=True,index=1 if mode=="var" else 0,label_visibility="collapsed")
-    if view=="시장위험(VaR·DV01)":
-        import var_view
-        phead("일별 모니터링","시장위험 · 1일 99% 역사적 VaR","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
-        var_view.show(PROC,card,ctitle,kpis,style,chart)
-    else:
-        phead("위험 모니터링", "일별 유출 경보")
+        phead("유동성 위험", "자금 유출 모니터링 · 일별 유출 경보")
         monitor_ui.alerts(card,ctitle,kpis,style,chart)
         with st.expander("사례: 2025년 말 대량 유출 전후 포트폴리오 변화 (2025.12 ~ 2026.01)"):
             history_2025()
+    else:
+        phead("유동성 위험", "환매 가정별 자금 충당 여부",
+              "7일 누적 기준으로, 만기 전 매각 없이 현금·단기 만기 자산(L1+L2)과 만기 미상분 중 7일 내 만기분으로 환매를 감당할 수 있는지 봅니다.")
+        st.caption("양수 원화현금은 전액 가용, 음수는 별도 표시합니다.")
+        with card():
+            ctitle("가정 설정 · 7일 누적")
+            a, b, c, d = st.columns(4)
+            r = a.slider("환매율 (7일 누적)", 5, 30, 15, 1, format="%d%%") / 100
+            p = b.slider("만기 미상분 중 7일 내 만기", 0, 100, 0, 5, format="%d%%") / 100
+            cash = c.slider("현금 환매 비중", 25, 100, 100, 5, format="%d%%") / 100
+            grp = d.selectbox("유형", ["전체", "머니마켓", "단기채"])
+
+        T = reports.manager(S if grp == "전체" else S[S["유형"] == grp],"liq_manager")
+        known = T["L1"] + T["L2"]
+        keep = 1 - r * (1 - cash)  # 바스켓(현물) 지급분이 모든 자산을 같은 비율로 덜어 간다는 모형 가정
+        need = r * cash
+        T["cover"] = (known + p * T["LU"]) * keep / need
+        lo, hi = known * keep / need, (known + T["LU"]) * keep / need
+        T["판정"] = ["확인분만으로 충당" if l >= 1 else ("미상분 모두 넣어도 부족" if h < 1 else "가정에 따라 달라짐")
+                    for l, h in zip(lo, hi)]
+        T["필요 최소 LU 만기 비중"] = ((need / keep - known) / T["LU"]).where(T["LU"] > 0).clip(lower=0)
+        T.loc[T["판정"] != "가정에 따라 달라짐", "필요 최소 LU 만기 비중"] = float("nan")
+
+        kpis([
+            ("현재 가정에서 충당", f"{(T['cover'] >= 1).sum()} / {len(T)}종", "충당비율 1배 이상", BLUE),
+            ("확인분만으로 충당", f"{(T['판정'] == '확인분만으로 충당').sum()}종", "만기 미상분 없이도 1배 이상", GOOD),
+            ("가정에 따라 달라짐", f"{(T['판정'] == '가정에 따라 달라짐').sum()}종", "만기 자료 확인 우선 대상", WARN),
+            ("미상분 모두 넣어도 부족", f"{(T['판정'] == '미상분 모두 넣어도 부족').sum()}종", "만기 전 매각 또는 조달 필요", CRIT),
+        ])
+
+        bars=[(label,int(T["판정"].eq(label).sum()),col) for label,col in [('확인분만으로 충당','#147b73'),('가정에 따라 달라짐','#e8a32b'),('미상분 모두 넣어도 부족','#c95055')]]
+        strips=''.join(f'<i style="flex:{n};background:{col}"></i>' for _,n,col in bars if n)
+        st.markdown(f'<div class="bar" style="margin:0 0 6px" aria-hidden="true">{strips}</div>',unsafe_allow_html=True)
+        st.caption("왼쪽부터 확인분으로 충당 · 만기 가정에 따라 달라짐 · 미상분을 모두 넣어도 부족 순입니다. 비중은 선택한 상품 수 기준입니다.")
+        right, left = st.columns([1, 1.55])
+        with left, card():
+            T = T.sort_values("cover", ascending=True)
+            liq_key = f"liq_sel_{grp}_{st.session_state.liq_manager}"
+            sel = st.session_state.get(liq_key) or T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
+            if sel not in T["isu_nm"].values:
+                sel = T.sort_values("aum", ascending=False)["isu_nm"].iloc[0]
+            ctitle("상품별 충당비율", "파란 막대가 선택한 상품 · 점선은 1.0배(충당 기준) · 3배 초과는 막대 끝에 실제 값")
+            XMAX = 3.0
+            fig = go.Figure(go.Bar(
+                x=T["cover"].clip(upper=XMAX), y=T["isu_nm"], orientation="h",
+                marker=dict(color=[BLUE if n == sel else GRAY for n in T["isu_nm"]], line=dict(width=0)),
+                text=[f"{v:.1f}배 ▸" if v > XMAX else "" for v in T["cover"]], textposition="inside",
+                insidetextanchor="end", textfont=dict(color=INK, size=11),
+                customdata=pd.DataFrame({"a": known.loc[T.index], "lu": T["LU"], "j": T["판정"], "c": T["cover"]}).values,
+                hovertemplate="<b>%{y}</b><br>충당비율 %{customdata[3]:.2f}배<br>L1+L2 %{customdata[0]:.1%} · 만기 미상 %{customdata[1]:.1%}"
+                              "<br>%{customdata[2]}<extra></extra>",
+            ))
+            fig.add_vline(x=1, line=dict(color="#475467", width=1, dash="dot"))
+            style(fig, h=max(380, 17 * len(T) + 40), x_title="충당비율 (배)")
+            fig.update_layout(uniformtext=dict(minsize=10, mode="show"))
+            fig.update_xaxes(showgrid=True, gridcolor=GRID, range=[0, XMAX * 1.02])
+            fig.update_yaxes(tickfont=dict(size=11))
+            chart(fig)
+        with right:
+            with card():
+                ctitle("상품 상세")
+                sel = st.selectbox("상품", T.sort_values("aum", ascending=False)["isu_nm"].tolist(), key=liq_key,
+                                   label_visibility="collapsed")
+                s = T[T["isu_nm"] == sel].iloc[0]
+                ok = s["cover"] >= 1
+                now = ("현재 가정에서 충당", GOOD, "#e7f7ea") if ok else ("현재 가정에서 부족", CRIT, "#fdecec")
+                robust = {"확인분만으로 충당": "만기 미상 자산의 만기와 관계없이 충당됩니다.",
+                          "가정에 따라 달라짐": "만기 미상 자산의 실제 만기에 따라 판정이 바뀔 수 있습니다.",
+                          "미상분 모두 넣어도 부족": "만기 미상 자산이 모두 7일 안에 만기가 와도 부족합니다."}[s["판정"]]
+                st.markdown(
+                    f'<div style="margin:6px 0 8px"><span class="pill" style="color:{now[1]};background:{now[2]}">{now[0]}</span></div>'
+                    f'<div style="font-size:40px;font-weight:800;color:{NAVY};letter-spacing:-.02em">{s["cover"]:.2f}<span style="font-size:18px">배</span></div>'
+                    f'<div class="cdesc">현재 가정에서의 충당비율</div>'
+                    f'<div class="note" style="margin:2px 0 4px"><b>{s["판정"]}</b> · {robust}</div>',
+                    unsafe_allow_html=True)
+                g = go.Figure()
+                for lab, v, col in (("L1 현금·국고", s["L1"], NAVY), ("L2 7일 내 만기", s["L2"], BLUE),
+                                    ("L3 8~30일", s["L3"], "#84b9f3"), ("L4 30일 초과", s["L4"], "#cce3fd"), ("LU 만기 미상", s["LU"], ORANGE)):
+                    g.add_bar(x=[v], y=[""], orientation="h", name=lab, marker=dict(color=col, line=dict(color="#fff", width=2)),
+                              hovertemplate=f"{lab} %{{x:.1%}}<extra></extra>")
+                style(g, h=130).update_layout(barmode="stack", showlegend=True, bargap=0.1,
+                                              legend=dict(y=-0.08, yanchor="top", x=0, traceorder="normal", font=dict(size=11)),
+                                              margin=dict(l=0, r=0, t=0, b=0))
+                g.update_xaxes(range=[0, 1+s["liab_w"]], showgrid=False, showticklabels=False, showline=False)
+                g.update_yaxes(showline=False)
+                chart(g)
+                need_txt = (f"만기 전 매각 없이 감당하려면 만기 미상분 중 <b>{pct(s['필요 최소 LU 만기 비중'])} 이상</b>이 7일 안에 만기가 와야 합니다."
+                            if pd.notna(s["필요 최소 LU 만기 비중"]) else "")
+                st.markdown(f'<div class="callout">순자산 {eok(s["aum"])} · L1+L2 {pct(s["L1"] + s["L2"])} · 만기 미상 {pct(s["LU"])}<br>{need_txt}</div>',
+                            unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="note">참고(15% 환매·전액 현금·미상분의 7일 내 만기 0% 고정): 첫날 일시 청구 T+1 지급 {s["cover_front15"]:.2f}배, '
+                    f'5일 분산 청구 {s["cover_even15"]:.2f}배. KODEX 머니마켓액티브 투자설명서의 지급 일정(청구 다음 영업일, T+1)을 모든 상품에 공통 적용했으며, 실제 지급 조건은 상품별로 다를 수 있습니다. Repo 조달은 반영하지 않았습니다.</div>',
+                    unsafe_allow_html=True)
+                st.caption("아래 비교는 7일·15% 전액 현금 환매, 만기 미상분 제외 기준으로 고정됩니다.")
+                if s.cash_w>0:
+                    st.write(f"원화현금 {s.cash_w:.1%} · 인정 비율별 충당비율")
+                    st.write(f"0% → {s.cover_15_cashrec0:.2f}배　 50% → {s.cover_15_cashrec50:.2f}배　 100% → {s.cover_15_cashrec100:.2f}배")
+                elif s.liab_w>0:
+                    st.write(f"음수 원화현금 {s.cash_w:.1%} · 전액 차감 시 {s.cover_15_liabded:.2f}배")
+                if pd.notna(s.cash_check) and abs(s.cash_check)>0.01:
+                    st.warning(f"구성금액과 설정현금액 차이 {s.cash_check:.2%} · 원자료 확인 필요")
+        with st.expander("표로 보기"):
+            out = T[["isu_nm", "유형", "aum", "L1", "L2", "LU", "cover", "판정", "필요 최소 LU 만기 비중"]].sort_values("aum", ascending=False)
+            out = out.assign(aum=out["aum"].map(eok), **{c: out[c].map(pct) for c in ["L1", "L2", "LU", "필요 최소 LU 만기 비중"]},
+                             cover=out["cover"].map(lambda v: f"{v:.2f}배"))
+            st.dataframe(out.rename(columns={"isu_nm": "ETF", "aum": "순자산", "LU": "만기 미상", "cover": "충당비율"}),
+                         hide_index=True, width="stretch")
+
+# =====================================================================
+elif page == "시장위험":
+    import var_view
+    phead("시장위험","1일 99% 역사적 VaR · CVaR · DV01","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
+    var_view.show(PROC,card,ctitle,kpis,style,chart)
 
     # =====================================================================
 elif page == "성과분석":
