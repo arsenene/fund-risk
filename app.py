@@ -234,21 +234,21 @@ page = st.segmented_control("화면", PAGES, key="risk_nav", on_change=change_pa
 
 if page == "개요":
     mm = S[S["유형"] == "머니마켓"]
-    groups = [("확인분", "확인분만으로 충당", "#56d6bd"),
-              ("가정", "가정에 따라 달라짐", "#ffc56b"),
-              ("미상분", "미상분 모두 넣어도 부족", "#ff9094")]
+    groups = [("확인분", "현금과 7일 내 만기 자산만으로 지급 가능", "#56d6bd"),
+              ("가정", "만기를 알 수 없는 자산에 따라 결과가 갈림", "#ffc56b"),
+              ("미상분", "어떤 가정에서도 부족", "#ff9094")]
     counts = [(int(S.judge_15.str.startswith(prefix).sum()), label, color) for prefix, label, color in groups]
     bars = "".join(f'<i style="flex:{n};background:{c}"></i>' for n, _, c in counts)
     lines = "".join(f'<div class="keyline"><i style="background:{c}"></i>{label}<b>{n}종</b></div>'
                     for n, label, c in counts)
     st.markdown(f"""<div class="hero"><div>
 <h1>단기자금·채권형 ETF <span style="white-space:nowrap">위험 점검·보고 도구</span></h1>
-<p>공시된 시세와 구성종목으로 정기 한도 점검, 일별 유출 경보, 위기상황 테스트와 정기 보고를 구현했습니다. 경보선과 한도는 설정표에 정의한 모의 기준입니다.</p>
+<p>리스크관리에서 반복하는 점검(한도 점검, 자금 유출 감시, 위기상황 테스트, 보고서 작성)을 공시 자료로 자동화한 도구입니다. 한도 수치는 예시이며 바꿔 쓸 수 있습니다.</p>
 <div class="actions"><a href="?p=4&amp;mode=monitor" target="_self">정기 점검 →</a><a href="?p=2&amp;mode=monitor" target="_self">유출 경보 →</a><a href="?p=4&amp;mode=report" target="_self">보고자료 만들기 →</a></div></div>
-<div class="mix"><strong>15% 환매를 7일 안에 충당할 수 있을까?</strong>
-<small>실물 단기자금 ETF {len(S)}종 · 7일 누적 · 전액 현금 환매 가정</small>
+<div class="mix"><strong>대량 환매가 오면 버틸 수 있나?</strong>
+<small>단기자금 ETF {len(S)}종에 "7일 동안 순자산의 15% 환매"를 가정했습니다.</small>
 <div class="bar" aria-hidden="true">{bars}</div>{lines}
-<small>양수 원화현금 전액 인정 · 음수 미차감 · 신용물 만기 전 매각 및 Repo 조달 제외</small></div></div>""", unsafe_allow_html=True)
+<small>현금은 전액 쓸 수 있다고 보고, 채권을 만기 전에 팔거나 돈을 빌리는 경우는 넣지 않았습니다.</small></div></div>""", unsafe_allow_html=True)
 
     k = mm.loc[mm.etf_cd.astype(str)=="488770"].iloc[0]
     controls = PROC / "monitor"
@@ -270,14 +270,15 @@ if page == "개요":
     cp=positions[(positions.etf_cd=="488770") & (positions.type=="CP") & (positions.status=="신규 편입")].groupby("issuer").w_now.sum()
     rising=int((S.top1_after_15>S.top1_before).sum())
     finds = [
-        (2, f"5일 15% 기준 {int(ref.at[5,'episodes'])}회", "일률적인 기준은 지속적인 유출을 놓칠 수 있습니다",
-         f"KODEX 머니마켓액티브의 2025년 마지막 20거래일 좌수는 {yr.drop20.iloc[-1]:.1%} 감소했습니다. 12월 중 5일 최대 감소율은 {yr.drop5.max():.1%}였고, 20일 15% 기준은 {first}에 처음 충족했습니다."),
-        (1, f"{len(covered)}종 중 {len(gap)}종", "7일 누적 기준만 보면 지급일의 부족을 놓칠 수 있습니다",
-         f"15% 일시 환매의 다음 영업일(T+1) 지급을 가정한 결과입니다. {won.isu_nm}의 충당비율은 7일 기준 {won.cover_15_lu0:.2f}배, T+1 기준 {won.cover_front15:.2f}배입니다."),
-        (4, f"{liq.prev_value:.2f}배 → {liq.value:.2f}배", "한도 이내에서도 지표가 함께 나빠질 수 있습니다",
-         f"KODEX 머니마켓액티브의 7일 충당비율은 하락하고 상위 5개 발행사 비중은 {top.prev_value:.1%}에서 {top.value:.1%}로 올랐습니다. {cp.idxmax()} CP 신규 편입 비중은 {cp.max():.1%}입니다."),
-        (3, f"{len(S)}종 중 {rising}종", "결합 충격 후 1위 발행사 비중이 높아졌습니다",
-         f"금리 +100bp, 단기 신용스프레드 +150bp, 15% 환매 가정에서 추정 손실은 {S.combined_15.min()*100:.1f}~{S.combined_15.max():.1%}입니다. 환매 이후 남은 자산의 집중도도 점검합니다."),
+        (2, f"경보 {int(ref.at[5,'episodes'])}회", "흔히 쓰는 경보 기준이 실제 대량 유출을 놓쳤습니다",
+         f"'5일간 15% 이상 감소' 기준으로는 KODEX 머니마켓액티브에서 2025년 12월(20거래일)에 {yr.drop20.iloc[-1]:.1%}가 빠져나가는 동안 경보가 한 번도 울리지 않았습니다. 5일 단위로는 최대 {yr.drop5.max():.1%}로, 하루하루 빠진 양은 크지 않았기 때문입니다. 20일 기준을 함께 쓰면 {first}에 잡혔습니다."),
+        (1, f"{len(gap)}종", "7일 안에는 지급할 수 있어도, 다음 날 지급은 어려운 상품이 있습니다",
+         f"7일 기준으로 15% 환매를 감당하는 {len(covered)}종 가운데 {len(gap)}종은 환매 청구 다음 영업일에 줄 현금이 부족했습니다. 예를 들어 {won.isu_nm}는 7일 안에 필요액의 {won.cover_15_lu0:.1f}배가 들어오지만, "
+         + ("다음 날 바로 쓸 수 있는 자산은 추정상 없습니다." if won.cover_front15 < 0.005 else f"다음 날 쓸 수 있는 자산은 필요액의 {won.cover_front15:.2f}배입니다.")),
+        (4, f"{liq.prev_value:.2f}배 → {liq.value:.2f}배", "한도는 넘지 않았지만 위험 신호가 동시에 나타났습니다",
+         f"KODEX 머니마켓액티브는 2주 사이 15% 환매 대비 7일 내 현금화 가능 자산이 줄었고(환매 대응 여력 {liq.prev_value:.2f}배 → {liq.value:.2f}배), 상위 5개 발행사 비중은 {top.prev_value:.1%}에서 {top.value:.1%}로 늘었습니다. {cp.idxmax()} CP도 순자산의 {cp.max():.1%}만큼 새로 편입됐습니다. 정기 보고 화면이 이런 변화를 정리해 줍니다."),
+        (3, f"{len(S)}종 중 {rising}종", "환매에 대응하고 나면 남은 자산이 특정 발행사에 쏠립니다",
+         f"금리 1%p, 신용스프레드 1.5%p 상승과 15% 환매가 겹친다고 가정하면 손실은 순자산의 {S.combined_15.min()*100:.1f}~{S.combined_15.max():.1%}이고, 대부분 평가손실이었습니다. 그런데 현금과 짧은 만기 자산부터 내주고 나면, {rising}종에서 가장 많이 보유한 발행사의 비중이 올라갔습니다."),
     ]
     cards = []
     for i, (n, value, title, body) in enumerate(finds):
