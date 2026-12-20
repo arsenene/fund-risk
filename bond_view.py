@@ -31,8 +31,8 @@ def show(card, ctitle, kpis, go_to=None):
           ('모의 한도 초과', f'{len(over)}건', f'{over.etf_cd.nunique()}개 상품 · 듀레이션·성과·추적오차', '#be4141'),
           ('주의', f'{fund.status.eq("주의").sum()}건', '경보선 이상 한도 이하', '#c27712'),
           ('VaR 모형 점검', f'{s[(s.metric == "var_exc_250") & s.status.isin(["주의", "초과"])].etf_cd.nunique()}종', '최근 250일 초과 5회 이상', '#365477')])
-    with card():
-        ctitle('점검 항목과 모의 한도', '각 지표가 어떤 질문에 답하는지와 초과 시 확인할 내용입니다.')
+    with st.expander('점검 항목과 모의 한도'):
+        st.caption( '각 지표가 어떤 질문에 답하는지와 초과 시 확인할 내용입니다.')
         cfg = s.drop_duplicates('metric')
         table(pd.DataFrame({'점검 지표': cfg.label, '확인하려는 것': cfg.metric.map(QUESTION),
                             '경보선': [fmt(v, u) if u != 'count' else f'{int(v)}회' for v, u in zip(cfg.warn, cfg.unit)],
@@ -54,7 +54,11 @@ def show(card, ctitle, kpis, go_to=None):
                              '직전': [fmt(v, u) if u != 'count' else ('—' if pd.isna(v) else f'{int(v)}회') for v, u in zip(x.prev_value, x.unit)],
                              '현재': [fmt(v, u) if u != 'count' else ('—' if pd.isna(v) else f'{int(v)}회') for v, u in zip(x.value, x.unit)]})
         table(disp, ['현재 판정', '변화'])
-        name = st.selectbox('상품 상세', names, index=names.index(default), key='bond_detail')
+        target = st.query_params.get('etf','')
+        requested = s.loc[s.etf_cd.astype(str)==target,'isu_nm']
+        if len(requested):
+            default=requested.iloc[0]
+        name = st.selectbox('상품 상세', names, index=names.index(default), key='bond_detail'+target)
         r = s[s.isu_nm == name]
         hit = r[r.status.isin(['초과', '주의']) & r.metric.ne('var_exc_250')]
         dur = r[r.metric == 'dur_gap']
@@ -91,6 +95,6 @@ def show(card, ctitle, kpis, go_to=None):
         if go_to is not None:
             code = r.etf_cd.iat[0]
             b1, b2, _ = st.columns([1, 1, 2])
-            b1.button('이 상품 시장위험 보기 →', on_click=go_to, args=(2, code), key='bond_to_var', use_container_width=True)
-            b2.button('이 상품 성과분석 보기 →', on_click=go_to, args=(3, code), key='bond_to_perf', use_container_width=True)
+            b1.button('이 상품 시장위험 보기 →', on_click=go_to, args=(1, code), key='bond_to_var', use_container_width=True)
+            b2.button('이 상품 성과분석 보기 →', on_click=go_to, args=(4, code), key='bond_to_perf', use_container_width=True)
     st.caption('듀레이션은 금리 변화에 회귀해 구한 실증값이고, VaR 초과 횟수는 모형 점검 신호입니다.')

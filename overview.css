@@ -1,0 +1,70 @@
+.rv{font-family:Pretendard,'Malgun Gothic',sans-serif;color:#142e49;word-break:keep-all;font-variant-numeric:tabular-nums;line-height:1.5}
+.rv *{box-sizing:border-box}
+.rv small,.rv .dim{color:#52677d;font-size:13px;line-height:1.55}
+.rv.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:5px 0 0}
+.rv .title{font-size:25px;font-weight:800;letter-spacing:-1px}
+.rv .count{font-size:14px;color:#165c8d;background:#e5eff8;border-radius:7px;padding:5px 12px;font-weight:700;white-space:nowrap}
+.rv .tiles,.rv .pair{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rv .pair{grid-template-columns:repeat(2,minmax(0,1fr));margin:15px 0}
+.rv .tile,.rv .panel{display:flex;flex-direction:column;background:white;border:1px solid #dce4ee;border-radius:13px;padding:17px 19px;min-width:0;box-shadow:0 2px 4px #192b4404}
+.rv .tile{border-top:3px solid var(--tone);gap:5px}
+.rv a,.rv a:visited{color:#185f9a!important;text-decoration:none!important}
+.rv a:hover{background:#f3f8fe}
+.rv .cap{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--tone,#173a5b);font-weight:750}
+.rv .big{font-weight:800;color:#102c47;font-size:29px;letter-spacing:-1px;line-height:1.28}
+.rv .big span{font-size:16px;letter-spacing:0;color:#586c81;font-weight:500}
+.rv .label{font-size:14px;color:#233f58;font-weight:600}
+.rv .tile small{margin-top:auto}
+.rv .panel strong{font-size:17px;letter-spacing:-.4px}
+.rv .rows{margin:12px 0 2px;display:grid;gap:3px}
+.rv .line{display:grid;grid-template-columns: minmax(0,1.55fr) minmax(40px,1fr) 83px;align-items:center;gap:10px;font-size:13px;padding:6px 0}
+.rv .line b{font-size:14px;text-align:right;white-space:nowrap}
+.rv .track{background:#edf2f7;height:8px;border-radius:3px;overflow:hidden}
+.rv .track i{display:block;height:100%;border-radius:3px}
+.rv .hint{margin-top:auto;padding-top:12px;color:#536a80;font-size:12px;line-height:1.6}
+.rv .foot{border-top:1px solid #e4ebf1;margin-top:10px;padding-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+.rv .stat{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #eff3f6;gap:8px;padding:8px 0;font-size:14px}
+.rv .stat b{white-space:nowrap}
+.rv .summary{background:#eaf2fa;color:#193d5f;padding:13px 17px;border-radius:9px;font-size:14px;margin:13px 0 0}
+.rv .summary a{font-weight:700}
+.rv .scale{display:flex;height:9px;border-radius:3px;overflow:hidden;margin:15px 0 9px;background:#e7eef5}
+.rv .muted{background:#fff;border:1px solid #dce4ee;border-radius:11px;padding:15px 18px;margin-top:4px}
+.rv .inline{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rv .inline a{font-size:14px;font-weight:700}
+.rv .empty{color:#62788d;font-size:14px;padding:20px 0}
+.rv .chart{width:100%;height:105px;display:block;margin:12px 0 5px}
+.rv .notice{color:#914714;background:#fff3df;padding:12px 16px;border-radius:8px;font-size:14px;margin:10px 0}
+.rv .tasks{margin-top:14px;padding-bottom:8px}
+.rv .tasks small{margin:0 0 8px 12px;display:inline-block}
+.rv .task{display:grid;grid-template-columns:94px 1.1fr 1.2fr 1.35fr;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #ebeff4;font-size:13px}
+.rv .task b{color:var(--tone)}
+.rv .task strong{font-size:14px}
+.rv .task span{color:#304a63}
+@media(max-width:900px){
+.rv .task{grid-template-columns:90px 1fr;gap:4px}
+.rv .task span{grid-column:2}
+.rv .tasks small{display:block;margin:3px 0 9px}
+}
+@media(max-width:500px){
+.rv .task{grid-template-columns:70px 1fr;font-size:12px}
+.rv .task strong{font-size:13px}
+}
+.rv .detail{font-weight:700;font-size:13px;color:#185f9a}
+@media(max-width:960px){
+.rv .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rv .pair{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+.rv .tile,.rv .panel{padding:12px}
+.rv .tiles,.rv .pair{gap:8px}
+.rv .big{font-size:23px}
+.rv .big span{font-size:13px}
+.rv .label,.rv .cap{font-size:13px}
+.rv small,.rv .dim{font-size:12px}
+.rv .title{font-size:20px}
+.rv .line{grid-template-columns:minmax(0,1.8fr) minmax(30px,.7fr) 66px;gap:6px;font-size:12px}
+.rv .line b{font-size:12px}
+.rv .count{padding:4px 7px;font-size:12px}
+.rv .panel strong{font-size:15px}
+.rv .inline{gap:6px}
+}

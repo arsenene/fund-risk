@@ -87,10 +87,13 @@ def review(card,ctitle,kpis,go_to):
         st.warning(f"신규 초과 중 {len(flagged)}건은 신규 데이터 이상이 동반됐습니다. 원자료 확인 후 해석하세요.")
     st.caption('기존 초과 항목의 변동 폭이 비중 0.5%p, 잔존일수 5일, 충당비율 0.05배 미만이면 유지로 표시합니다.')
     with card():
-        ctitle('점검 대상 선별','신규 데이터 이상은 직전 대비 새로 감지한 데이터 문제입니다. 자료 확인에는 기존 데이터 부족과 판단 보류도 포함합니다.')
-        mode=st.radio('표시 범위',['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],horizontal=True,index=0 if s.change.isin(['신규 초과','신규 이상']).any() else 5,key='monitor_view_'+st.session_state.monitor_manager+cat+selected+metric)
-        masks=[s.change.isin(['신규 초과','신규 이상']),s.change.isin(['초과 악화','신규 주의']),s.status.eq('초과') & s.prev_status.eq('초과'),s.change.isin(['초과 개선','해소','주의 해소']),s.status.isin(BAD),s.status.notna()]
-        x=s[dict(zip(['신규 초과·이상','악화·신규 주의','초과 지속','개선·해소','자료 확인','전체'],masks))[mode]]
+        ctitle('점검 대상 선별')
+        masks={'신규·악화':s.change.isin(['신규 초과','신규 이상','초과 악화','신규 주의']),
+               '기존 초과':s.status.eq('초과') & s.prev_status.eq('초과'),
+               '개선·해소':s.change.isin(['초과 개선','해소','주의 해소']),'전체':s.status.notna()}
+        data_only=st.checkbox('자료 확인만 보기',help='자료 이상·부족 또는 판단 보류 항목을 변경 상태와 관계없이 표시합니다.')
+        mode=st.radio('표시 범위',list(masks),horizontal=True,index=0 if masks['신규·악화'].any() else 3,disabled=data_only,key='monitor_view_'+st.session_state.monitor_manager+cat+selected+metric)
+        x=s[s.status.isin(BAD) if data_only else masks[mode]]
         if x.empty:
             st.info('선택한 조건에 해당하는 항목이 없습니다.')
         else:
@@ -123,10 +126,11 @@ def review(card,ctitle,kpis,go_to):
             elif row.metric=='swap_top1':z=z[z.type=='스왑']
             elif row.metric=='liab_w':z=z[z.type=='현금']
             if not z.empty:
-                ctitle('구성종목 변화','비중 변동 폭 순서입니다. 편입·편출 기록만으로 매매 여부를 판단할 수 없습니다.')
-                z=z.sort_values('delta',key=lambda a:a.abs(),ascending=False)
-                table(pd.DataFrame({'종목':z.compst_nm,'변동':z.status,'증감':z.delta.map(lambda v:fmt(v,sign=True)),'현재':z.w_now.map(fmt),'직전':z.w_prev.map(fmt),'발행사':z.issuer,'구간':z.bucket,'잔존일':z.days,'코드':z.compst_cd}))
-                st.caption('LIAB는 음수 원화현금입니다. 실제 부채의 구성이나 지급 일정은 확인되지 않았습니다.')
+                with st.expander('구성종목 변화'):
+                    st.caption('비중 변동 폭 순서입니다. 편입·편출 기록만으로 매매 여부를 판단할 수 없습니다.')
+                    z=z.sort_values('delta',key=lambda a:a.abs(),ascending=False)
+                    table(pd.DataFrame({'종목':z.compst_nm,'변동':z.status,'증감':z.delta.map(lambda v:fmt(v,sign=True)),'현재':z.w_now.map(fmt),'직전':z.w_prev.map(fmt),'발행사':z.issuer,'구간':z.bucket,'잔존일':z.days,'코드':z.compst_cd}))
+                    st.caption('LIAB는 음수 원화현금입니다. 실제 부채의 구성이나 지급 일정은 확인되지 않았습니다.')
             else:st.caption('해당 지표에 연결된 종목 자료가 없습니다.')
     with st.expander('지표별 모의 기준 보기'):
         table(pd.DataFrame({'지표':cfg.label,'적용 대상':cfg.applies_to,'방향':cfg.direction.replace({'high_bad':'높을수록 위험','low_bad':'낮을수록 위험'}),'경보선':[fmt(v,u) for v,u in zip(cfg.warn,cfg.unit)],'한도':[fmt(v,u) for v,u in zip(cfg.limit,cfg.unit)]}))
@@ -144,8 +148,9 @@ def alerts(card,ctitle,kpis,style,chart):
     codes=sorted(names,key=lambda k:(k!='488770',names[k]))
     if not codes:return
     left,right=st.columns(2)
-    code=left.selectbox('경보 확인 상품',codes,format_func=names.get,key='flow_code_'+st.session_state.flows_manager)
-    period=right.selectbox('조회 구간',['2025년 12월','최근 60거래일','전체 기간'],key='flow_period')
+    target=st.query_params.get('etf','')
+    code=left.selectbox('경보 확인 상품',codes,index=codes.index(target) if target in codes else 0,format_func=names.get,key='flow_code_'+st.session_state.flows_manager)
+    period=right.selectbox('조회 구간',['2025년 12월','최근 60거래일','전체 기간'],key='flow_period',index=1 if target else 0)
     allrows=d[d.etf_cd==code].sort_values('bas_dd')
     x=allrows[allrows.bas_dd.dt.strftime('%Y-%m')=='2025-12'] if period=='2025년 12월' else allrows.tail(60) if period=='최근 60거래일' else allrows
     st.caption('좌수 감소율 = 1 − 당일 상장좌수 ÷ 이전 기준일 상장좌수 (양수는 감소)')
@@ -169,8 +174,8 @@ def alerts(card,ctitle,kpis,style,chart):
             with st.expander('일별 좌수와 판정 보기'):
                 t=x.iloc[::-1]
                 table(pd.DataFrame({'거래일':t.bas_dd.dt.strftime('%Y-%m-%d'),'상장좌수':t.list_shrs.map(lambda v:f'{v:,.0f}'),'5일 감소율':t.drop5.map(fmt),'5일 판정':t.alert5,'20일 감소율':t.drop20.map(fmt),'20일 판정':t.alert20}),['5일 판정','20일 판정'])
-    with card():
-        ctitle('경보 기준별 발생 빈도','전체 관측 기간 기준입니다. 연속된 경보일은 한 구간으로 묶었습니다.')
+    with st.expander('경보 기준별 발생 빈도'):
+        st.caption('전체 관측 기간 기준입니다. 연속된 경보일은 한 구간으로 묶었습니다.')
         ref=b[(b.window==5)&b.threshold.eq(.15)].set_index('scope')
         if code in ref.index and '머니마켓 전체' in ref.index:
             a,tot=ref.loc[code],ref.loc['머니마켓 전체']
