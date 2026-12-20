@@ -276,7 +276,7 @@ if page=="종합 현황":
     .jobs a{background:white;border:1px solid #dae5ee;border-radius:11px;padding:16px;word-break:keep-all;color:#456079!important;text-decoration:none!important;font-size:14px}
     .jobs b{display:block;color:#164b75;font-size:16px;margin-bottom:6px}
     @media(max-width:800px){.desk{padding:16px}.desk h1{font-size:22px}.desk p{font-size:13px}
-    .flow{grid-template-columns:1fr;gap:4px}.flow div{display:flex;gap:8px;align-items:baseline;padding:6px 10px}.flow b{font-size:13px;margin:0;white-space:nowrap}
+    .flow{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:12px}.flow div{background:none;padding:0;display:inline}.flow span{display:none}.flow b{display:inline;font-size:12.5px;margin:0;white-space:nowrap;color:#dbe7f3;font-weight:600}.flow div:not(:last-child) b:after{content:' ›';color:#8fb0cf}
     .finds{grid-template-columns:1fr}.finds .num{font-size:26px}
     .queue a{grid-template-columns:1fr auto;gap:5px;font-size:13px}.queue b{grid-column:1/-1;grid-row:1}
     .queue span{grid-column:1}.queue em{grid-column:2;grid-row:2}.queue i{display:none}
@@ -285,7 +285,7 @@ if page=="종합 현황":
     asof=checks['asof'].max().replace('-','.')
     steps=[('데이터 수집','KRX 시세·구성종목, ECOS 금리'),('위험 측정','VaR·DV01·집중도·유동성'),('이상 징후 선별','모의 한도·유출 경보'),
            ('원인 분석','발행사·종목·성과요인'),('정기 보고','점검 의견·Excel')]
-    flow=''.join(f'<div><b>{i+1}. {a}</b>{b}</div>' for i,(a,b) in enumerate(steps))
+    flow=''.join(f'<div><b>{i+1}. {a}</b><span>{b}</span></div>' for i,(a,b) in enumerate(steps))
     st.markdown(f"""<div class="desk"><small>기준일 {asof}　·　공시자료 기반 모의 점검</small>
     <h1>ETF 위험 점검·보고</h1><p>국내 단기자금·채권형 ETF의 시장·신용·유동성 위험과 운용 성과를 분석하고, 이상 징후 선별부터 원인 확인과 보고자료 작성까지 지원합니다.</p>
     <div class="flow">{flow}</div></div>""",unsafe_allow_html=True)
@@ -294,28 +294,28 @@ if page=="종합 현황":
     vb=V[V.category.eq('채권')]
     vk,vn=int(vb.exc_all.sum()),int(vb.test_days.sum())
     finds=[]
-    finds.append(('VaR가 실제 손실을 잘 잡았나?','?p=2&mode=var',f'{vk/vn:.2%}','채권형 ETF 1일 99% VaR 초과율 (기대 1%)',
-                  f'검증 {vn:,}개 관측 중 {vk:,}건이 VaR를 넘어 기대치보다 높았습니다. 상품×일 합산값이며 정식 검정은 하지 않았고, 위기상황 테스트로 보완합니다.',
-                  f'채권형 {len(vb)}종 · 상품별 전 관측 기간 · 분배락 추정일 제외','시장위험 화면'))
+    finds.append(('예상보다 큰 손실이 얼마나 자주 났나?','?p=2&mode=var',f'{vk/vn:.2%}','채권형 ETF 1일 99% VaR 초과율 (기대 1%)',
+                  '실제 초과율이 기대치 1%를 웃돌았습니다. 급변기 손실은 위기상황 테스트로 보완합니다.',
+                  f'채권형 {len(vb)}종 · 전 관측 기간 · 상품×일 합산({vk:,}/{vn:,}), 정식 검정 아님','시장위험 화면'))
     bd=bond[bond.metric.isin(['dur_gap','excess_250']) & bond.status.eq('초과')]
     both_b=bd.groupby('isu_nm').metric.nunique()
     if (both_b==2).any():
         nm=both_b[both_b==2].index[0]; r=bond[bond.isu_nm==nm].set_index('metric')
         finds.append(('기초지수보다 금리 위험을 더 지고 있나?','?p=4&mode=bond',monitor_ui.fmt(r.at['dur_gap','value'],'years',True),f'{escape(nm)}의 기초지수 대비 듀레이션 차이',
-                      f'금리가 오른 최근 250일 성과는 기초지수보다 {r.at["excess_250","value"]*100:+.2f}%p였습니다. 추가 금리 위험이 의도한 운용 범위인지 확인할 대상입니다.'.replace('-','−'),
-                      f'채권형 {bond.etf_cd.nunique()}종 중 듀레이션 차이·성과 모두 모의 한도 초과 · 최근 250일','채권형 점검표'))
+                      f'기초지수보다 듀레이션이 길었고, 최근 250거래일 성과는 {abs(r.at["excess_250","value"])*100:.2f}%p {"낮았" if r.at["excess_250","value"]<0 else "높았"}습니다.',
+                      f'채권형 {bond.etf_cd.nunique()}종 중 두 지표 모두 모의 한도 초과 · 실증 듀레이션(회귀 추정)','채권형 점검표'))
     ok7=S[S.cover_15_lu0>=1]; gap1=ok7[ok7.cover_front15<1]
-    finds.append(('환매대금을 지급일에 낼 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
-                  '15% 환매를 전액 현금으로 지급한다고 가정했습니다. 결과가 지급일 가정에 따라 달라지므로, 유동자산 총량과 지급일별 가용자금을 함께 봐야 합니다.',
-                  f'실물 단기자금 {len(S)}종 · {asof} 구성 기준','유동성 점검'))
+    finds.append(('환매대금을 제때 지급할 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
+                  '15% 전액 현금 환매 가정에서 7일 안에는 자금이 충분했지만, 다음 영업일까지는 부족했습니다.',
+                  f'실물 단기자금 {len(S)}종 · {asof} 구성 기준 · 결과는 지급일 가정에 따라 달라짐','유동성 점검'))
     ctitle('분석 사례','공시자료와 모형 가정으로 분석한 대표 사례입니다. 아래 정기 점검 결과와는 별개이며, 카드를 누르면 근거 화면으로 이동합니다.')
     st.markdown('<div class="finds">'+''.join(
         f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">{so}</span><span class="go">{g} ›</span></a>'
         for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
-    ctitle(f'이번 정기 점검 ({checks.prev_asof.max().replace("-",".")} → {asof})',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
+    ctitle(f'이번 정기 점검 ({checks.prev_asof.max().replace("-",".")} → {asof})',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 건수는 ETF 수가 아니라 상품×지표 단위입니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
-          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
-          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','이미 초과였는데 더 나빠짐 · 단기자금',WARN),
+          ('신규 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
+          ('기존 초과 항목 악화',f'{checks.change.eq("초과 악화").sum()}건','이미 초과였는데 더 나빠짐 · 단기자금',WARN),
           ('신규 데이터 이상',f'{len(issues)}건','원자료 확인 후 재판정 · 단기자금','#365477')])
     with card():
         ctitle('우선 확인이 필요한 항목','무엇이 바뀌었고 다음에 무엇을 확인할지 함께 적었습니다. 항목을 누르면 원인 발행사와 편입 내역으로 이동합니다.')
@@ -634,7 +634,7 @@ with st.expander("계산 기준과 용어"):
 
 **시장위험(VaR·DV01)**
 - **VaR 구간**은 바젤 신호등 기준(250일 중 초과 0–4회 녹색, 5–9회 황색, 10회 이상 적색)을 빌린 모의 기준입니다. 최근 검증일이 250일 미만인 상품은 구간을 매기지 않습니다. '5회 이상' 열의 분모는 최근 250일 검증일이 다 찬 상품입니다.
-- **VaR 초과 횟수**는 상품의 문제가 아니라 VaR 모형이 위험을 낮게 잡는지 점검하는 신호입니다.
+- **VaR 초과 횟수**는 상품의 문제가 아니라 VaR 모형이 위험을 낮게 잡는지 점검하는 신호입니다. 전 기간 초과율은 상품×일 관측을 합산한 값이며, 관측이 서로 독립적이지 않아 Kupiec 등 정식 검정은 하지 않았습니다.
 - **분배락 처리(VaR)** 분배금 원자료가 없어, 그날 이전 250일 자료로 추정한 금리 모형으로 설명되지 않는 급락일(잔차 −5σ 미만, 수익률 −0.1% 미만)을 분배락으로 보고 검증에서 뺐습니다. 미래 자료는 쓰지 않으며, 실제 급락이 빠질 수 있어 분배락 포함 시 결과를 함께 적었습니다.
 - **듀레이션**은 NAV(채권형 점검표는 ETF 총수익률과 기초지수 수익률 각각)를 국고 3·5·10년 평균 금리 변화에 회귀해 구한 실증값이라, 보유종목으로 계산한 듀레이션과 다를 수 있습니다. 단기자금형은 설명력이 낮아 참고값으로만 보며, 금리연동형은 금리가 오르면 수익도 오르는 구조라 0 근처입니다. 신용스프레드 민감도는 금리와 함께 움직여 회귀로 안정적으로 분리되지 않아 따로 표시하지 않았습니다.
 
