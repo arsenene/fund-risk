@@ -253,7 +253,7 @@ if page=="종합 현황":
     bond_new=bond[bond.change.eq('신규 초과')]
     bond_over=bond[bond.status.eq('초과') & bond.metric.ne('var_exc_250')]
     st.markdown("""<style>
-    .desk{background:#102f50;color:white;padding:22px 26px;border-radius:14px;margin:4px 0 2px;word-break:keep-all}
+    .desk{background:#102f50;color:white;padding:22px 26px;border-radius:14px;margin:4px 0 18px;word-break:keep-all}
     .desk small{font-size:13px;color:#9eeada;font-weight:650}
     .desk h1{color:white;font-size:28px;letter-spacing:-.035em;padding:7px 0 5px}
     .desk p{color:#dce8f4;margin:0;font-size:15px}
@@ -264,22 +264,64 @@ if page=="종합 현황":
     .queue .check{color:#175f9d}
     .queue small{display:block;color:#5b7088;font-size:12px;margin-top:3px}
     .queue em{font-style:normal;font-variant-numeric:tabular-nums;font-weight:650}
+    .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:16px}
+    .flow div{background:rgba(255,255,255,.08);border-radius:8px;padding:9px 11px;font-size:12.5px;color:#b9cde0;line-height:1.45}
+    .flow b{display:block;color:white;font-size:14px;margin-bottom:2px}
+    .finds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 18px}
+    .finds a{display:block;background:white;border:1px solid #dae5ee;border-radius:12px;padding:16px 18px;text-decoration:none!important;color:#456079!important;font-size:13.5px;word-break:keep-all;line-height:1.5}
+    .finds a:hover{background:#f5faff;box-shadow:inset 0 0 0 1px #bdd7ec}
+    .finds .tag{font-size:12.5px;font-weight:700;color:#175f9d}
+    .finds .num{font-size:30px;font-weight:750;color:#102f50;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:4px 0 2px}
+    .finds .lab{color:#153553;font-weight:650;font-size:14px;margin-bottom:6px}
+    .finds .so{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #e8eef4;color:#2b4a66}
+    .finds .go{display:block;margin-top:8px;color:#175f9d;font-weight:650}
     .jobs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
     .jobs a{background:white;border:1px solid #dae5ee;border-radius:11px;padding:16px;word-break:keep-all;color:#456079!important;text-decoration:none!important;font-size:14px}
     .jobs b{display:block;color:#164b75;font-size:16px;margin-bottom:6px}
     @media(max-width:800px){.desk{padding:16px}.desk h1{font-size:22px}.desk p{font-size:13px}
+    .flow{grid-template-columns:1fr;gap:4px}.flow div{display:flex;gap:8px;align-items:baseline;padding:6px 10px}.flow b{font-size:13px;margin:0;white-space:nowrap}
+    .finds{grid-template-columns:1fr}.finds .num{font-size:26px}
     .queue a{grid-template-columns:1fr auto;gap:5px;font-size:13px}.queue b{grid-column:1/-1;grid-row:1}
     .queue span{grid-column:1}.queue em{grid-column:2;grid-row:2}.queue i{display:none}
     .queue div{grid-column:1/-1}.jobs{grid-template-columns:repeat(2,1fr)}.jobs a{font-size:13px;padding:12px}.jobs b{font-size:14px}}
     </style>""",unsafe_allow_html=True)
-    st.markdown(f"""<div class="desk"><small>단기자금 {checks.prev_asof.max().replace('-','.')} → {checks['asof'].max().replace('-','.')}　|　채권형 {bond.prev_asof.max().replace('-','.')} → {bond['asof'].max().replace('-','.')}</small>
-    <h1>ETF 위험 점검·보고</h1><p>단기자금·채권형 ETF의 위험지표를 직전 기준일과 비교해 먼저 확인할 상품을 고르고, 원인을 추적해 보고자료를 만드는 도구입니다. 공시자료로 재구성한 모의 점검입니다.</p></div>""",unsafe_allow_html=True)
+    asof=checks['asof'].max().replace('-','.')
+    steps=[('데이터 수집','KRX 시세·구성종목, ECOS 금리'),('위험 측정','VaR·DV01·집중도·유동성'),('이상 징후 선별','모의 한도·유출 경보'),
+           ('원인 분석','발행사·종목·성과요인'),('정기 보고','점검 의견·Excel')]
+    flow=''.join(f'<div><b>{i+1}. {a}</b>{b}</div>' for i,(a,b) in enumerate(steps))
+    st.markdown(f"""<div class="desk"><small>기준일 {asof}　·　공시자료 기반 모의 점검</small>
+    <h1>ETF 위험 점검·보고</h1><p>국내 단기자금·채권형 ETF의 시장·신용·유동성 위험과 운용 성과를 분석하고, 이상 징후 선별부터 원인 확인과 보고자료 작성까지 지원합니다.</p>
+    <div class="flow">{flow}</div></div>""",unsafe_allow_html=True)
+    # 주요 분석 결과: 모두 결과 CSV에서 계산
+    V=pd.read_csv(PROC/"var_summary.csv")
+    vb=V[V.category.eq('채권')]
+    vk,vn=int(vb.exc_all.sum()),int(vb.test_days.sum())
+    finds=[]
+    finds.append(('시장위험','?p=2&mode=var',f'{vk/vn:.2%}','채권형 ETF 1일 99% VaR 초과율',
+                  f'기대 초과율 1%보다 높았다(검증 {vn:,}개 관측 중 {vk:,}건, 분배락 추정일 제외).',
+                  '최근 1년 자료만 쓰는 VaR는 급변기 손실을 낮게 잡는다. 위기상황 테스트로 보완한다.','시장위험 화면'))
+    bd=bond[bond.metric.isin(['dur_gap','excess_250']) & bond.status.eq('초과')]
+    both_b=bd.groupby('isu_nm').metric.nunique()
+    if (both_b==2).any():
+        nm=both_b[both_b==2].index[0]; r=bond[bond.isu_nm==nm].set_index('metric')
+        finds.append(('성과·금리위험','?p=4&mode=bond',monitor_ui.fmt(r.at['dur_gap','value'],'years',True),f'{escape(nm)}의 기초지수 대비 듀레이션 차이',
+                      f'금리가 오른 최근 250일 성과는 기초지수보다 {r.at["excess_250","value"]*100:+.2f}%p였다.'.replace('-','−'),
+                      '추가 금리 위험이 의도한 운용 범위인지, 부진에 얼마나 기여했는지 확인한다.','채권형 점검표'))
+    ok7=S[S.cover_15_lu0>=1]; gap1=ok7[ok7.cover_front15<1]
+    finds.append(('유동성위험','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급이 부족',
+                  f'실물 단기자금 {len(S)}종, 15% 환매를 전액 현금으로 지급한다고 가정했다.',
+                  '유동자산 총량과 지급일별 가용자금을 함께 확인해야 한다.','유동성 점검'))
+    ctitle('주요 분석 결과','공시자료와 모형 가정으로 추정한 결과입니다. 카드를 누르면 근거 화면으로 이동합니다.')
+    st.markdown('<div class="finds">'+''.join(
+        f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">→ {so}</span><span class="go">{g} ›</span></a>'
+        for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
+    ctitle('정기 위험 점검',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
-          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
-          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','단기자금 · 기존 초과 중 더 나빠진 항목',WARN),
-          ('신규 데이터 이상',f'{len(issues)}건','단기자금 · 원자료 확인 후 재판정','#365477')])
+          ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
+          ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','이미 초과였는데 더 나빠짐 · 단기자금',WARN),
+          ('신규 데이터 이상',f'{len(issues)}건','원자료 확인 후 재판정 · 단기자금','#365477')])
     with card():
-        ctitle('오늘 먼저 확인할 항목','무엇이 바뀌었고 다음에 무엇을 확인할지 함께 적었습니다. 항목을 누르면 원인 발행사와 편입 내역으로 이동합니다.')
+        ctitle('우선 확인이 필요한 항목','무엇이 바뀌었고 다음에 무엇을 확인할지 함께 적었습니다. 항목을 누르면 원인 발행사와 편입 내역으로 이동합니다.')
         queue=[]
         for metric in ('issuer_top5','cover_front15','cash_check'):
             pool=pd.concat([new,issues])
@@ -305,8 +347,10 @@ if page=="종합 현황":
         st.markdown('<div class="queue">'+''.join(queue)+'</div>',unsafe_allow_html=True)
         if len(both):
             st.caption(f'신규 초과 {len(new)}건 중 {len(both)}건은 같은 상품에 신규 데이터 이상도 있습니다. 원자료를 먼저 확인하세요.')
-        st.button('전체 점검 결과 보기 →',on_click=go_to,args=(1,),type='primary')
-    ctitle('확인하고 싶은 내용별 화면')
+        b1,b2,_=st.columns([1,1,2])
+        b1.button('전체 점검 결과 보기 →',on_click=go_to,args=(1,),type='primary',use_container_width=True)
+        b2.button('정기 보고자료 보기 →',on_click=go_to,args=(6,),use_container_width=True)
+    ctitle('업무별 상세 화면','확인하고 싶은 질문을 누르면 해당 화면으로 이동합니다.')
     items=[('어떤 상품이 기준을 넘었나?','정기 점검 · 원인 발행사·종목','?p=4&mode=monitor'),
            ('시장이 움직이면 얼마나 잃나?','일별 모니터링 · VaR·CVaR·DV01','?p=2&mode=var'),
            ('자금이 빠르게 빠지는 상품은?','일별 모니터링 · 유출 경보','?p=2&mode=monitor'),
@@ -317,7 +361,7 @@ if page=="종합 현황":
            ('채권형은 지수와 다르게 운용되나?','정기 점검 · 채권형 점검표','?p=4&mode=bond')]
     links=''.join(f'<a target="_self" href="{escape(u)}"><b>{q_} →</b>{d}</a>' for q_,d,u in items)
     st.markdown('<div class="jobs">'+links+'</div>',unsafe_allow_html=True)
-    st.caption('공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 시세는 2026.12.17까지 사용합니다.')
+    st.caption(f'공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 시세는 {asof}까지 사용합니다.')
 
 elif page == "유동성 점검":
     phead("유동성 위험", "환매 가정별 자금 충당 여부",
