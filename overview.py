@@ -39,7 +39,7 @@ def load(proc,day):
         merge(va[va.last_date==day],['var99_last','cvar99_last','exc_250','test_days_250']),
         merge(perf[(perf.idx_type=='총수익')&perf.period.str.startswith('최근')&(perf.last_date==day)],
               ['excess','te','ir','sharpe','idx_nm','ret_tot','ret_idx']),
-        merge(csv('stress_'+day),['cover_front15','cover_15_lu0','judge_15']),
+        merge(csv('stress_'+day),['cover_front15','cover_15_lu0','judge_15','avail_front','L1','L2','obs_worst5d','cover_obs_lu0','cash_w']),
         merge(flow[flow.bas_dd==day],['drop5','drop20']),
         merge(concentration,['value','prev_value']).rename(columns={'value':'top5','prev_value':'prev5'}),
         merge(csv('duration'),['dur_level','aum_last','r2_level']),
@@ -52,7 +52,18 @@ def load(proc,day):
     frame['dur_gap']=tests[tests.metric=='dur_gap'].set_index('etf_cd').value
     frame['swap_top1']=tests[tests.metric=='swap_top1'].set_index('etf_cd').value
     frame['gap']=(frame.cover_15_lu0>=1)&(frame.cover_front15<1)
+    frame['known7']=frame.L1+frame.L2
     return frame,tests,csv
+
+REDEEM=0.15
+def worst_text(r):
+    """역대 최악 5거래일 좌수 감소와 7일 확보분 비교."""
+    if pd.isna(r.obs_worst5d):return '역대 최악 5일 유출 자료 없음'
+    ok=r.known7>=r.obs_worst5d
+    return f'이 상품 역대 최악 5일 유출 {r.obs_worst5d:.1%} → 7일 확보분으로 '+('충당' if ok else '부족')
+
+def liq_text(r):
+    return f'내일 쓸 수 있는 자산 순자산의 {r.avail_front:.1%} · 7일 안 {r.known7:.1%} (가정 환매 15%)'
 
 def href(p,code='',mode=''):
     return '?'+esc(urlencode({k:v for k,v in [('p',str(p)),('mode',mode),('etf',code)] if v}))
@@ -69,55 +80,34 @@ def tile(tone,title,num,label,note,url):
 def fraction(n,total):
     return f'{n}<span> / {total}종</span>' if total else '—'
 
-def panel(title,desc,body,note=''):
-    return f'<div class="panel"><strong>{title}</strong><small>{desc}</small>{body}<div class="hint">{note}</div></div>'
+def panel(title,desc,body,note='',kind='',tone=''):
+    eyebrow=f'<span class="eyebrow">● {kind}</span>' if kind else ''
+    style=f' style="--tone:{tone}"' if tone else ''
+    return f'<div class="panel{" typed" if kind else ""}"{style}>{eyebrow}<strong>{title}</strong><small>{desc}</small>{body}<div class="hint">{note}</div></div>'
 
 def stat(label,value):
     return f'<div class="stat"><span>{label}</span><b>{value}</b></div>'
 
-def rank(t,col,ascending,tone,unit=''):
+def rank(t,col,ascending,tone,unit='',show=None,scale=None,wide=False):
     rows=t.sort_values(col,ascending=ascending).head(5)
     if rows.empty:
         return '<div class="empty">이 조건에 해당하는 상품이 없습니다.</div>'
-    scale=rows[col].abs().max() or 1
+    scale=scale or rows[col].abs().max() or 1
     out=''
     for code,r in rows.iterrows():
-        w=abs(r[col])/scale*100
-        num=f'{r[col]:+.2%}{unit}'
-        out+=f'<a class="line" href="{href(0,code)}" target="_self"><span>{esc(r.isu_nm)}</span><div class="track"><i style="width:{w:.2f}%;background:{tone}"></i></div><b>{num}</b></a>'
+        w=min(abs(r[col])/scale,1)*100
+        num=show(r) if show else f'{r[col]:+.2%}{unit}'
+        out+=f'<a class="line{" wide" if wide else ""}" href="{href(0,code)}" target="_self"><span>{esc(r.isu_nm)}</span><div class="track"><i style="width:{w:.2f}%;background:{tone}"></i></div><b>{num}</b></a>'
     return '<div class="rows">'+out+'</div>'
 
-def follow_up(f):
-    rows=[]
-    def row(group,code,why,action,color):
-        name=esc(f.at[code,'isu_nm'])
-        rows.append(f'<a class="task" href="{href(0,code)}" target="_self" style="--tone:{color}"><b>{group}</b><strong>{name}</strong><span>{why}</span><span>{action} ›</span></a>')
-    rules=[]
-    gap=f[f.gap].sort_values('cover_front15')
-    for code,r in gap.iterrows():
-        row('환매 대응',code,f'다음 영업일에 쓸 현금이 환매 필요액의 {r.cover_front15:.2f}배 · 7일 안에는 만기 자산까지 {r.cover_15_lu0:.2f}배','지급일별 현금과 만기 일정 확인',AMBER)
-    if len(gap):rules.append(f'다음 영업일 현금 부족 {len(gap)}종 전부')
-    rising=f[(f.delta>0)&~f.data_issue]
-    if len(rising):
-        code=rising.delta.idxmax(); r=f.loc[code]
-        row('발행사 집중',code,f'상위 5개 발행사 비중 {r.prev5:.1%} → {r.top5:.1%} ({r.delta*100:+.2f}%p)','비중이 커진 발행사와 편입 내역 확인',TEAL)
-        rules.append('집중도 상승 폭 1위')
-    bonds=f[(f.dur_gap>0)&(f.excess<0)]
-    if len(bonds):
-        code=bonds.dur_gap.idxmax(); r=f.loc[code]
-        row('금리 민감도',code,f'듀레이션이 지수보다 {r.dur_gap:.2f}년 길고 최근 1년 성과는 지수 대비 {r.excess*100:+.2f}%p','의도한 운용 범위와 성과 부진 요인 확인',BLUE)
-        rules.append('듀레이션 초과·성과 부진 1위')
+def data_note(f):
     issues=[]
     for code in f.index[f.data_issue]:
         r=f.loc[code]
         why=('구성종목 합계가 설정금액과 다름' if pd.notna(r.cash_check) else '만기를 알 수 없는 신용물이 많음' if pd.notna(r.mat_id_rate) else '자료 이상')
         issues.append(f'<a href="{href(0,code)}" target="_self">{esc(r.isu_nm)}</a>({why})')
-    if not rows and not issues:
-        return ''
-    out='<div class="muted tasks"><strong>우선 확인할 상품</strong><small>'+(' · '.join(rules) if rules else '해당 상품 없음')+' · 상품명을 누르면 세부 지표로 이동합니다.</small>'+''.join(rows)
-    if issues:
-        out+='<p class="issues">공시 자료 이상 '+str(len(issues))+'종: '+', '.join(issues)+'. 상품의 위험 신호가 아니라 공시 자료 불일치이며, 이 상품들의 수치는 참고용입니다.</p>'
-    return out+'</div>'
+    if not issues:return ''
+    return '<div class="hint issues">공시 자료 이상 '+str(len(issues))+'종: '+', '.join(issues)+'. 상품의 위험 신호가 아니라 공시 자료 불일치이며, 이 상품들의 수치는 참고용입니다.</div>'
 
 def overview(f,prev):
     valid=f[f.test_days_250>=250]
@@ -129,7 +119,7 @@ def overview(f,prev):
     cards=[
         tile(BLUE,'시장위험',fraction((valid.exc_250>=5).sum(),len(valid)),'VaR 초과 5회 이상','최근 250개 관측 · 모형 점검 신호',href(2,mode='var')),
         tile(TEAL,'신용위험',fraction(len(inc),len(conc)),'상위 5개 발행사 비중 상승',rise_note,href(7)),
-        tile(AMBER,'유동성위험',fraction(len(liq[liq.gap]),len(liq)),'다음 영업일 충당비율 1배 미만','7일 내 충당 가능한 상품 중',href(1)),
+        tile(AMBER,'유동성위험',fraction(len(liq[liq.gap]),len(liq)),'내일 확보분이 15% 미만','7일 안에는 15% 확보되는 상품 중',href(1)),
         tile(INDIGO,'성과분석',f'{perf.excess.median():+.2%}p' if len(perf) else '—','지수 대비 초과수익률 중앙값',f'최근 1년 · 보수 차감 후 · {len(perf)}종' if len(perf) else '총수익지수 비교 자료 없음',href(6) if len(perf) else '')]
     if not len(conc):
         swaps=f.swap_top1.dropna()
@@ -142,26 +132,48 @@ def overview(f,prev):
         x=f.cover_front15.dropna()
         y=f.drop5.dropna()
         if len(x):
-            cards[2]=tile(AMBER,'유동성위험',fraction((x<1).sum(),len(x)),'다음 영업일 충당비율 1배 미만','15% 전액 현금 환매 가정',href(1))
+            cards[2]=tile(AMBER,'유동성위험',fraction((x<1).sum(),len(x)),'내일 확보분이 15% 미만','순자산 15% 현금 환매 가정',href(1))
         elif len(y):
             cards[2]=tile(AMBER,'유동성위험',pct(-y.median()),'5거래일 좌수 증감률 중앙값',f'관측 가능 {len(y)}종',href(1,mode='flow'))
         else:
             cards[2]=tile(AMBER,'유동성위험','—','충당비율 산출 대상 외','단기자금 실물형 기준','')
-    out='<div class="tiles">'+''.join(cards)+'</div>'
-    out+=follow_up(f)
-    if f.cover_front15.notna().any():
-        out+='<div class="hint">유동성은 순자산 15% 일시 환매를 전액 현금으로 지급하는 가정입니다. 만기 전 매각·Repo 조달 제외. 실제 지급 조건은 상품별로 다릅니다.</div>'
-    out+='<div class="pair">'
+    out='<div class="tiles">'+''.join(cards)+'</div><div class="pair">'
+    # 시장위험
+    out+=panel('VaR 초과 횟수가 많은 상품','최근 250개 관측 · 1일 99% VaR를 넘은 손실 횟수',
+               rank(valid[valid.exc_250>0],'exc_250',False,BLUE,show=lambda r:f'{r.exc_250:.0f}회'),
+               '기대 횟수는 2.5회 · 5회 이상이면 모형 점검 신호이며 상품의 부실을 뜻하지 않습니다.','시장위험',BLUE)
+    # 신용위험
     if len(conc):
         out+=panel('발행사 집중도가 높아진 상품',f'상위 5개 발행사 비중 변화 · {prev} 대비',
-                   rank(conc[conc.delta>0],'delta',False,TEAL,'p'),'단기자금 ETF 중 비교 가능 상품 · 상승 폭 상위 5종')
+                   rank(conc[conc.delta>0],'delta',False,TEAL,'p'),'단기자금 ETF 중 비교 가능 상품 · 상승 폭 상위 5종','신용위험',TEAL)
+    elif f.swap_top1.notna().any():
+        out+=panel('스왑 거래상대방 비중이 큰 상품','최대 거래상대방 계약 비중',
+                   rank(f.dropna(subset=['swap_top1']),'swap_top1',False,TEAL,show=lambda r:f'{r.swap_top1:.2%}'),'계약 비중이며 담보·상계 후 순노출과 다릅니다.','신용위험',TEAL)
     else:
-        out+=panel('시장위험 모형 점검','최근 250개 관측 · 1일 99% VaR',
-            stat('검증 가능',f'{len(valid)}종')+stat('실제 손실이 VaR를 5회 이상 초과',f'{(valid.exc_250>=5).sum()}종'),
-            '초과 횟수는 상품의 부실 여부가 아닌 모형 점검 기준입니다.')
+        out+=panel('신용물 비중이 큰 상품','순자산 대비 회사채·금융채·단기 신용물',
+                   rank(f[f.credit_w>0],'credit_w',False,TEAL,show=lambda r:f'{r.credit_w:.1%}'),'','신용위험',TEAL)
+    # 유동성위험
+    pool=liq if len(liq) else f.dropna(subset=['cover_front15'])
+    if len(pool):
+        short=pool[pool.known7<pool.obs_worst5d]
+        short=short.assign(g=short.obs_worst5d-short.known7).sort_values('g',ascending=False)
+        top=short.iloc[0] if len(short) else None
+        worst=(f'7일 확보분이 그 상품의 역대 최악 5일 유출보다 작은 상품 {len(short)}종 · 차이 최대 {esc(top.isu_nm)}(7일 {top.known7:.1%}, 역대 최악 {top.obs_worst5d:.1%}).') if len(short) else '7일 확보분이 모두 각 상품의 역대 최악 5일 유출 이상입니다.'
+        out+=panel('내일 쓸 수 있는 자산이 적은 상품','순자산 대비 · 가정 환매 15%',
+                   rank(pool,'avail_front',True,AMBER,show=lambda r:f'내일 {r.avail_front:.1%} · 7일 {r.known7:.1%}',scale=REDEEM,wide=True),
+                   ('7일 안에는 15% 이상 확보되는 상품 중 내일 확보분이 적은 순서입니다. ' if len(liq) else '')+worst,'유동성위험',AMBER)
+    else:
+        y=f.dropna(subset=['drop5'])
+        out+=panel('상장좌수가 많이 줄어든 상품','최근 5거래일 상장좌수 감소율',
+                   rank(y[y.drop5>0],'drop5',False,AMBER,show=lambda r:f'{r.drop5:.2%} 감소'),'환매 충당비율은 단기자금 실물형만 산출합니다.','유동성위험',AMBER)
+    # 성과분석
     out+=panel('기초지수보다 수익률이 낮은 상품','최근 1년 · ETF 수익률 − 각 상품의 기초지수 수익률',
-               rank(perf[perf.excess<0],'excess',True,INDIGO,'p'),'총수익지수 비교 가능 상품 · 하회 폭 상위 5종')
-    return out+'</div>'
+               rank(perf[perf.excess<0],'excess',True,INDIGO,'p'),'총수익지수 비교 가능 상품 · 하회 폭 상위 5종 · 보수 차감 후','성과분석',INDIGO)
+    out+='</div>'
+    if f.cover_front15.notna().any():
+        out+='<div class="hint">유동성은 순자산 15% 환매를 전액 현금으로 지급한다는 가정입니다. 15%는 평소 나쁜 주(5거래일 좌수 감소 하위 5%, 상품별 중앙값 약 8%)보다 크고 역대 최악 5일(중앙값 약 28%, 33종 중 29종이 15% 초과)보다 작은 중간 수준의 충격입니다. 순현금(현금 − 미지급금)이 음수면 0으로 보고, 만기 전 매각·Repo 조달은 넣지 않았습니다.</div>'
+    out+=data_note(f)
+    return out
 
 def curve(series,tone):
     s=series.dropna()
@@ -207,7 +219,7 @@ def detail(code,f,tests,csv,day):
     else:
         cards.append(tile(TEAL,'신용위험',pct(r.credit_w),'신용물 비중','순자산 대비 추정치',href(7,code) if r.credit_w>0 else ''))
     if cash:
-        cards.append(tile(AMBER,'유동성위험',f'{r.cover_front15:.2f}배','다음 영업일 충당비율',f'7일 누적 {r.cover_15_lu0:.2f}배',href(1,code)))
+        cards.append(tile(AMBER,'유동성위험',f'{r.avail_front:.1%}','내일 쓸 수 있는 자산 · 순자산 대비',f'7일 안 {r.known7:.1%} · 가정 환매 15%',href(1,code)))
     elif pd.notna(r.drop5):
         cards.append(tile(AMBER,'유동성위험',pct(-r.drop5),'5거래일 상장좌수 증감률','20거래일 '+pct(-r.drop20),href(1,code,'flow')))
     else:
@@ -217,7 +229,7 @@ def detail(code,f,tests,csv,day):
     if market and pct(r.var99_last)=='0.00%':
         out+='<div class="hint">VaR 0.00%는 과거 관측치와 표시 정밀도에 따른 값입니다. 향후 손실이 발생할 수 있습니다.</div>'
     if cash:
-        out+='<div class="hint">순자산 15% 일시 환매 · 전액 현금 지급 · 양수 원화현금 전액 인정 · 만기 미상분과 Repo 제외. 실제 지급 조건과 다를 수 있습니다.</div>'
+        out+='<div class="hint">'+worst_text(r)+'. 순자산 15% 환매를 전액 현금으로 지급한다는 가정입니다. 15%는 평소 나쁜 주(5거래일 좌수 감소 하위 5%, 상품별 중앙값 약 8%)보다 크고 역대 최악 5일(중앙값 약 28%, 33종 중 29종이 15% 초과)보다 작은 중간 수준의 충격입니다. 순현금(현금 − 미지급금)이 음수면 0으로 보고, 만기 전 매각·Repo 조달은 넣지 않았습니다.</div>'
     out+='<div class="pair">'
     if market:
         v=csv('var_daily')
@@ -291,7 +303,8 @@ def show(proc,day):
             grid['상품']=chosen.isu_nm
             grid['VaR 초과 횟수(250개)']=chosen.exc_250.where(chosen.test_days_250>=250)
             grid['집중도 변화(%p)']=chosen.delta*100
-            grid['다음 영업일 충당(배)']=chosen.cover_front15
-            grid['7일 충당(배)']=chosen.cover_15_lu0
+            grid['내일 확보(%)']=chosen.avail_front*100
+            grid['7일 확보(%)']=chosen.known7*100
+            grid['역대 최악 5일 유출(%)']=chosen.obs_worst5d*100
             grid['1년 초과수익률(%p)']=chosen.excess*100
             st.dataframe(grid.round(2),hide_index=True,width='stretch',column_config={'상품':st.column_config.TextColumn(width='medium')})

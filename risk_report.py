@@ -5,7 +5,7 @@ from overview import load, money
 from report_views import excel
 from daily_checks import fmt
 
-CASH='15% 일시 현금 환매 · 양수 원화현금 전액 인정, 음수 미차감 · 만기 미상분, 만기 전 매각 및 Repo 제외. T+1은 공통 가정입니다.'
+CASH='유동성은 순자산 15% 환매를 전액 현금으로 지급한다는 가정입니다(평소 나쁜 주 약 8%와 역대 최악 5일 중앙값 약 28% 사이). 순현금(현금 − 미지급금)이 음수면 0으로 보고, 만기 미상분·만기 전 매각·Repo는 제외합니다. 지급일(T+1)은 공통 가정입니다.'
 SHOCK='금리 +100bp, 신용스프레드 +150bp, 5영업일 15% 환매, 급매 할인 50bp를 가정한 잔존 투자자 손실입니다.'
 
 def prepare(proc,day):
@@ -33,7 +33,7 @@ def summary(f):
         ('시장위험','1일 99% VaR','var99_last','.3%'),('시장위험','CVaR','cvar99_last','.3%'),
         ('시장위험','실증 듀레이션','dur_level','년'),('시장위험','DV01','dv','원'),
         ('신용위험','상위 5개 발행사 비중','top5','.2%'),('신용위험','상위 5개 비중 직전 대비','d5','%p'),('신용위험','최대 스왑 상대방 비중','swap_top1','.2%'),
-        ('유동성위험','T+1 충당비율','cover_front15','배'),('유동성위험','7일 충당비율','cover_15_lu0','배'),
+        ('유동성위험','내일(T+1) 쓸 수 있는 자산 · 순자산 대비','avail_front','.1%'),('유동성위험','7일 안 확보 자산 · 순자산 대비','known7','.1%'),('유동성위험','역대 최악 5거래일 유출','obs_worst5d','.1%'),
         ('유동성위험','5거래일 상장좌수 감소율','drop5','.2%'),
         ('성과분석','최근 1년 지수 대비 초과수익률','excess','%p'),('성과분석','추적오차 · 연율','te','.2%'),
         ('위기상황 테스트','복합 충격 추정 손실','combined_15','.2%')]:
@@ -52,7 +52,8 @@ def opinions(f):
         if r.data_issue:add('자료 확인','신규 자료 이상이 있어 원자료와 대조 후 판단해야 합니다.')
         if pd.notna(r.cover_front15):
             action='지급일별 현금 내역과 조달 계획을 확인하세요.' if r.cover_front15<1 else '실제 가용 현금과 환매 조건을 확인하세요.'
-            add('유동성위험',f'T+1 {r.cover_front15:.2f}배 · 7일 {r.cover_15_lu0:.2f}배. '+action)
+            worst=(f' 역대 최악 5일 유출 {r.obs_worst5d:.1%}는 7일 확보분으로 '+('충당됩니다.' if r.known7>=r.obs_worst5d else '부족합니다.')) if pd.notna(r.obs_worst5d) else ''
+            add('유동성위험',f'내일 쓸 수 있는 자산 순자산의 {r.avail_front:.1%}, 7일 안 {r.known7:.1%}(가정 환매 15%).'+worst+' '+action)
         if pd.notna(r.top5):
             before=f'직전 대비 {fmt(r.top5-r.prev5,sign=True)} · ' if pd.notna(r.prev5) else ''
             add('신용위험',f'상위 5개 발행사 {fmt(r.top5)} · {before}동종 중앙값 {fmt(r.peer)}. 최대 발행사 {r.issuer_top1_nm}의 편입 내역을 확인하세요.')
@@ -85,7 +86,7 @@ def sheets(f,t,csv,day,prev,include):
     out={'요약':info,'점검 의견':opinions(f),
          '시장위험':section({'var99_last':'1일 VaR(%)','cvar99_last':'CVaR(%)','exc_250':'초과 횟수','test_days_250':'검증일 수','dur_level':'듀레이션(년)','dv':'DV01(원)','dur_gap':'지수 대비 차이(년)'}),
          '신용위험':section({'credit_w':'신용물 비중(%)','issuer_top1_nm':'최대 발행사','issuer_top1':'최대 비중(%)','prev5':'직전 상위 5개(%)','top5':'현재 상위 5개(%)','d5':'직전 대비(%p)','peer':'동종 중앙값(%)','swap_top1':'스왑 최대 비중(%)'}),
-         '유동성위험':section({'cover_front15':'T+1(배)','cover_15_lu0':'7일(배)','cover_15_cashrec0':'현금 미인정 7일(배)','drop5':'5일 좌수 감소율(%)','drop20':'20일 좌수 감소율(%)'}),
+         '유동성위험':section({'avail_front':'내일 확보(%)','known7':'7일 확보(%)','obs_worst5d':'역대 최악 5일 유출(%)','cover_front15':'T+1(배)','cover_15_lu0':'7일(배)','cover_15_cashrec0':'현금 미인정 7일(배)','drop5':'5일 좌수 감소율(%)','drop20':'20일 좌수 감소율(%)'}),
          '성과분석':section({'idx_nm':'기초지수','ret_tot':'총수익률(%)','ret_idx':'지수 수익률(%)','excess':'초과수익률(%p)','te':'추적오차(%)','carry':'캐리 추정(%p)','rate':'금리(%p)','spread':'스프레드(%p)','resid':'잔차(%p)'}),
          '위기상황 테스트':section({'loss_rate100':'금리 손실(%)','loss_spr150':'스프레드 손실(%)','sale_cost_15':'매각 비용(%)','combined_15':'결합 손실(%)'})}
     def weights(date):
@@ -121,7 +122,7 @@ def show(proc,day,card,ctitle):
     st.dataframe(table,hide_index=True,width='stretch',height=35*(len(table)+1)+3)
     notes_=[]
     if len(f)==1 and f.var99_last.iloc[0]==0:notes_.append('VaR 0은 최근 관측 구간의 하위 1% 일간 수익률도 손실이 아니어서 하한 0을 적용한 값입니다. 금리 위험이 없다는 뜻은 아닙니다.')
-    if (f.top5>1).any():notes_.append('상위 5개 발행사 비중은 순자산 대비입니다. 원화현금이 음수(미지급금 등)인 상품은 100%를 넘을 수 있습니다.')
+    if (f.top5>1).any():notes_.append('상위 5개 발행사 비중은 순자산 대비입니다. 순현금이 음수(미지급금이 현금보다 많음)인 상품은 100%를 넘을 수 있습니다.')
     if f.cover_front15.notna().any():notes_.append(CASH)
     for n in notes_:st.caption(n)
     notes=opinions(f)
@@ -134,7 +135,8 @@ def show(proc,day,card,ctitle):
             c=f.dropna(subset=['cover_front15'])
             if len(c):
                 low=c[c.cover_front15<1]; gap=low[low.cover_15_lu0>=1]
-                st.write(f'**유동성위험**　T+1 충당비율 1배 미만 {len(low)}/{len(c)}종 · 그중 7일 내 1배 이상 충당 {len(gap)}종. 지급일별 현금 내역을 확인하세요.')
+                over=c[c.known7<c.obs_worst5d]
+                st.write(f'**유동성위험**　내일 확보분이 15%에 못 미치는 상품 {len(low)}/{len(c)}종 · 그중 7일 안에는 15% 이상 확보 {len(gap)}종 · 7일 확보분이 역대 최악 5일 유출보다 작은 상품 {len(over)}종. 지급일별 현금 내역을 확인하세요.')
             for label,col,pick in [('상위 5개 발행사 집중도 최고','top5','max'),('집중도 상승 폭 최대','d5','max'),('지수 대비 초과수익률 최저','excess','min')]:
                 x=f[col]
                 if col in ('top5','d5'):x=x[f.sub_category!='채권형']   # 종합 현황과 같이 단기자금 상품만 비교

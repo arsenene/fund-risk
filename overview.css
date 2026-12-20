@@ -16,6 +16,10 @@
 .rv .label{font-size:14px;color:#233f58;font-weight:600}
 .rv .tile small{margin-top:auto}
 .rv .panel strong{font-size:17px;letter-spacing:-.4px}
+.rv .panel.typed{border-top:3px solid var(--tone)}
+.rv .eyebrow{font-size:12.5px;font-weight:750;color:var(--tone);margin-bottom:3px}
+.rv .line.wide{grid-template-columns:minmax(0,1.4fr) minmax(40px,.8fr) 150px}
+.rv .hint.issues a{text-decoration:underline!important}
 .rv .rows{margin:12px 0 2px;display:grid;gap:3px}
 .rv .line{display:grid;grid-template-columns: minmax(0,1.55fr) minmax(40px,1fr) 83px;align-items:center;gap:10px;font-size:13px;padding:6px 0}
 .rv .line b{font-size:14px;text-align:right;white-space:nowrap}
@@ -66,6 +70,8 @@
 .rv .title{font-size:20px}
 .rv .line{grid-template-columns:minmax(0,1.8fr) minmax(30px,.7fr) 66px;gap:6px;font-size:12px}
 .rv .line b{font-size:12px}
+.rv .line.wide{grid-template-columns:minmax(0,1fr) auto}
+.rv .line.wide .track{display:none}
 .rv .count{padding:4px 7px;font-size:12px}
 .rv .panel strong{font-size:15px}
 .rv .inline{gap:6px}
