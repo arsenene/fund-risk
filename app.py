@@ -215,7 +215,7 @@ st.markdown(
     f'<div class="topmeta">기준일 {ASOF.replace("-", ".")} · 공시 자료 기반 외부 추정<a href="{REPO}" target="_blank">GitHub ↗</a></div></div>',
     unsafe_allow_html=True,
 )
-PAGES = ["개요", "유동성 점검", "유출 구간 구성", "위기상황 테스트", "노출·모의 한도", "2022 신용경색"]
+PAGES = ["개요", "정기 점검", "유출 경보", "위기상황 테스트", "정기 보고", "참고 분석"]
 _q = st.query_params.get("p", "0")
 idx = int(_q) if _q in {str(n) for n in range(len(PAGES))} else 0
 # 직접 링크의 p 값은 첫 진입에 사용하고, 메뉴 이동은 현재 세션에서 처리한다.
@@ -232,25 +232,33 @@ def change_page():
 page = st.segmented_control("화면", PAGES, key="risk_nav", on_change=change_page,
                             label_visibility="collapsed", width="stretch") or PAGES[0]
 
+# 업무 화면: 정기 점검 · 유출 경보 · 정기 보고
+if page in ("정기 점검", "유출 경보"):
+    import risk_monitor as monitor_ui
+if page == "정기 점검":
+    phead("기준일마다", "정기 점검표", "한도·경보선과 비교해 판정하고, 직전 기준일보다 새로 넘거나 나빠진 항목부터 보여줍니다. 항목을 고르면 원인 발행사·종목까지 내려갑니다.")
+    monitor_ui.review(card, ctitle, kpis)
+elif page == "유출 경보":
+    phead("매일", "일별 유출 경보", "상장좌수가 5거래일·20거래일 동안 줄어든 비율로 경보를 내고, 과거 자료로 기준별 경보 빈도를 검증합니다.")
+    monitor_ui.alerts(card, ctitle, kpis, style, chart)
+elif page == "정기 보고":
+    phead("보고", "정기 위험 보고자료", "운용사와 상품을 선택하면 주요 변화와 확인 사항을 정리하고 Excel로 내려받을 수 있습니다.")
+    reports.report(card, ctitle, kpis)
+elif page == "참고 분석":
+    SUBS = ["유동성 가정 조정", "2025 유출 구간", "노출 진단·모의 한도", "2022 신용경색"]
+    _v = st.query_params.get("v", "0")
+    sub = st.radio("참고 분석", SUBS, horizontal=True, index=int(_v) if _v in {"0", "1", "2", "3"} else 0,
+                   label_visibility="collapsed")
+    page = {"유동성 가정 조정": "유동성 점검", "2025 유출 구간": "유출 구간 구성",
+            "노출 진단·모의 한도": "노출·모의 한도", "2022 신용경색": "2022 신용경색"}[sub]
+
 if page == "개요":
     mm = S[S["유형"] == "머니마켓"]
-    groups = [("확인분", "현금과 7일 내 만기 자산만으로 지급 가능", "#56d6bd"),
-              ("가정", "만기를 알 수 없는 자산에 따라 결과가 갈림", "#ffc56b"),
-              ("미상분", "어떤 가정에서도 부족", "#ff9094")]
-    counts = [(int(S.judge_15.str.startswith(prefix).sum()), label, color) for prefix, label, color in groups]
-    bars = "".join(f'<i style="flex:{n};background:{c}"></i>' for n, _, c in counts)
-    lines = "".join(f'<div class="keyline"><i style="background:{c}"></i>{label}<b>{n}종</b></div>'
-                    for n, label, c in counts)
-    st.markdown(f"""<div class="hero"><div>
+    st.markdown("""<div class="hero" style="grid-template-columns:1fr"><div>
 <h1>단기자금·채권형 ETF <span style="white-space:nowrap">위험 점검·보고 도구</span></h1>
-<p>리스크관리에서 반복하는 점검(한도 점검, 자금 유출 감시, 위기상황 테스트, 보고서 작성)을 공시 자료로 자동화한 도구입니다. 한도 수치는 예시이며 바꿔 쓸 수 있습니다.</p>
-<div class="actions"><a href="?p=4&amp;mode=monitor" target="_self">정기 점검 →</a><a href="?p=2&amp;mode=monitor" target="_self">유출 경보 →</a><a href="?p=4&amp;mode=report" target="_self">보고자료 만들기 →</a></div></div>
-<div class="mix"><strong>대량 환매가 오면 버틸 수 있나?</strong>
-<small>단기자금 ETF {len(S)}종에 "7일 동안 순자산의 15% 환매"를 가정했습니다.</small>
-<div class="bar" aria-hidden="true">{bars}</div>{lines}
-<small>현금은 전액 쓸 수 있다고 보고, 채권을 만기 전에 팔거나 돈을 빌리는 경우는 넣지 않았습니다.</small></div></div>""", unsafe_allow_html=True)
+<p>리스크관리에서 반복하는 점검(자금 유출 감시, 한도 점검, 위기상황 테스트, 보고서 작성)을 공시 자료로 자동화한 도구입니다. 위 메뉴는 업무 순서대로 놓았습니다. 한도 수치는 예시이며 바꿔 쓸 수 있고, 모든 값은 공시 자료로 재구성한 외부 추정입니다.</p>
+</div></div>""", unsafe_allow_html=True)
 
-    k = mm.loc[mm.etf_cd.astype(str)=="488770"].iloc[0]
     controls = PROC / "monitor"
     def read_monitor(filename):
         path=controls/(filename+".csv")
@@ -258,35 +266,34 @@ if page == "개요":
     checks = read_monitor('check_snapshot')
     daily = read_monitor('flow_alerts_daily')
     stats = read_monitor('alert_backtest')
-    positions = read_monitor('check_holdings')
     yr = daily[(daily.etf_cd=="488770") & daily.bas_dd.str.startswith("2025-12")].sort_values("bas_dd")
     ref = stats[(stats.scope=="488770") & stats.threshold.eq(.15)].set_index("window")
     first = pd.Timestamp(ref.at[20,'first_alert_202512']).strftime('%m/%d')
     covered=S[S.cover_15_lu0>=1]
     gap=covered[covered.cover_front15<1]
-    won=gap[gap.isu_nm.str.contains('WON 전단채')].iloc[0]
     kd=checks[checks.etf_cd=="488770"].set_index('metric')
     liq,top=kd.loc['cover_15_lu0'],kd.loc['issuer_top5']
-    cp=positions[(positions.etf_cd=="488770") & (positions.type=="CP") & (positions.status=="신규 편입")].groupby("issuer").w_now.sum()
-    rising=int((S.top1_after_15>S.top1_before).sum())
-    finds = [
-        (2, f"경보 {int(ref.at[5,'episodes'])}회", "흔히 쓰는 경보 기준이 실제 대량 유출을 놓쳤습니다",
-         f"'5일간 15% 이상 감소' 기준으로는 KODEX 머니마켓액티브에서 2025년 12월(20거래일)에 {yr.drop20.iloc[-1]:.1%}가 빠져나가는 동안 경보가 한 번도 울리지 않았습니다. 5일 단위로는 최대 {yr.drop5.max():.1%}로, 하루하루 빠진 양은 크지 않았기 때문입니다. 20일 기준을 함께 쓰면 {first}에 잡혔습니다."),
-        (1, f"{len(gap)}종", "7일 안에는 지급할 수 있어도, 다음 날 지급은 어려운 상품이 있습니다",
-         f"7일 기준으로 15% 환매를 감당하는 {len(covered)}종 가운데 {len(gap)}종은 환매 청구 다음 영업일에 줄 현금이 부족했습니다. 예를 들어 {won.isu_nm}는 7일 안에 필요액의 {won.cover_15_lu0:.1f}배가 들어오지만, "
-         + ("다음 날 바로 쓸 수 있는 자산은 추정상 없습니다." if won.cover_front15 < 0.005 else f"다음 날 쓸 수 있는 자산은 필요액의 {won.cover_front15:.2f}배입니다.")),
-        (4, f"{liq.prev_value:.2f}배 → {liq.value:.2f}배", "한도는 넘지 않았지만 위험 신호가 동시에 나타났습니다",
-         f"KODEX 머니마켓액티브는 2주 사이 15% 환매 대비 7일 내 현금화 가능 자산이 줄었고(환매 대응 여력 {liq.prev_value:.2f}배 → {liq.value:.2f}배), 상위 5개 발행사 비중은 {top.prev_value:.1%}에서 {top.value:.1%}로 늘었습니다. {cp.idxmax()} CP도 순자산의 {cp.max():.1%}만큼 새로 편입됐습니다. 정기 보고 화면이 이런 변화를 정리해 줍니다."),
-        (3, f"{len(S)}종 중 {rising}종", "환매에 대응하고 나면 남은 자산이 특정 발행사에 쏠립니다",
-         f"금리 1%p, 신용스프레드 1.5%p 상승과 15% 환매가 겹친다고 가정하면 손실은 순자산의 {S.combined_15.min()*100:.1f}~{S.combined_15.max():.1%}이고, 대부분 평가손실이었습니다. 그런데 현금과 짧은 만기 자산부터 내주고 나면, {rising}종에서 가장 많이 보유한 발행사의 비중이 올라갔습니다."),
+    new=checks[checks.change.eq('신규 초과')]
+    ex=new[new.isu_nm.str.startswith('MIDAS') & new.metric.eq('issuer_top5')]
+    ex_txt=(f" 예: {ex.iloc[0].isu_nm}의 상위 5개 발행사 비중 {ex.iloc[0].prev_value:.1%} → {ex.iloc[0].value:.1%}." if len(ex) else "")
+    steps = [
+        ("?p=2", "① 매일", "유출 경보", "상품별 자금 유출을 확인합니다",
+         "상장좌수가 5거래일·20거래일 동안 얼마나 줄었는지 계산해, 기준을 넘으면 경보를 냅니다. 과거 자료로 기준별 경보 빈도도 검증합니다.",
+         f"흔히 쓰는 '5일간 15% 감소' 기준은 KODEX 머니마켓액티브의 2025년 12월 {yr.drop20.iloc[-1]:.1%} 유출에 한 번도 울리지 않았고({int(ref.at[5,'episodes'])}회), 20일 기준을 함께 쓰면 {first}에 잡혔습니다."),
+        ("?p=1", "② 기준일마다", "정기 점검", "한도를 새로 넘은 상품부터 봅니다",
+         "발행사 집중, 유동화 비중, 잔존만기, 환매 대응 여력 등을 한도와 비교하고, 지난 기준일보다 나빠진 항목은 어느 발행사·종목 때문인지 보여줍니다.",
+         f"{checks.etf_cd.nunique()}종 중 새로 한도를 넘은 항목 {len(new)}건({new.etf_cd.nunique()}종).{ex_txt}"),
+        ("?p=3", "③ 정기·수시", "위기상황 테스트", "충격과 대량 환매가 겹칠 때를 미리 봅니다",
+         "금리 1%p·신용스프레드 1.5%p 상승과 15% 환매를 가정해, 환매금을 지급할 수 있는지와 남은 투자자의 손실을 계산합니다.",
+         f"7일 안에 지급 가능한 {len(covered)}종 가운데 {len(gap)}종은 청구 다음 날 지급 기준으로는 현금이 부족했습니다. 손실은 순자산의 {S.combined_15.min()*100:.1f}~{S.combined_15.max():.1%}였습니다."),
+        ("?p=4&amp;etf=488770", "④ 보고", "정기 보고", "점검 결과를 보고자료로 정리합니다",
+         "운용사·상품을 고르면 지표 변화, 확인할 사항, 발행사·종목 변화를 정리하고 Excel로 내려받을 수 있습니다.",
+         f"KODEX 머니마켓액티브: 한도는 넘지 않았지만 환매 대응 여력 {liq.prev_value:.2f}배 → {liq.value:.2f}배, 상위 5개 발행사 비중 {top.prev_value:.1%} → {top.value:.1%}로 함께 나빠졌습니다."),
     ]
-    cards = []
-    for i, (n, value, title, body) in enumerate(finds):
-        url = ["?p=2&amp;mode=monitor","?p=1","?p=4&amp;mode=report&amp;etf=488770","?p=3"][i]
-        target = ["일별 유출 경보","유동성 점검","정기 보고","위기상황 테스트"][i]
-        cards.append(f'<a href="{url}" target="_self"><div class="result-head"><strong>{value}</strong>'
-                     f'<b>{target} →</b></div><div class="finding">{title}</div><p>{body}</p></a>')
-    st.markdown('<div class="ctitle summary-title">핵심 분석 결과</div><div class="finds">'
+    cards = [f'<a href="{u}" target="_self"><div class="result-head"><strong>{step}</strong><b>{menu} →</b></div>'
+             f'<div class="finding">{title}</div><p>{what}</p><p style="margin-top:8px"><b style="color:#102f4f">이번 결과</b> · {res}</p></a>'
+             for u, step, menu, title, what, res in steps]
+    st.markdown('<div class="ctitle summary-title">이 도구로 하는 일</div><div class="finds">'
                 + "".join(cards) + '</div>', unsafe_allow_html=True)
 
 elif page == "유동성 점검":
@@ -396,12 +403,7 @@ elif page == "유동성 점검":
 
 # =====================================================================
 elif page == "유출 구간 구성":
-    import risk_monitor as monitor_ui
-    view=st.radio("유출 구간 구성 보기",["유출 전후 구성","일별 유출 경보"],horizontal=True,index=int(st.query_params.get("mode")=="monitor"),label_visibility="collapsed")
-    if view=="일별 유출 경보":
-        phead("위험 모니터링", "일별 유출 경보")
-        monitor_ui.alerts(card,ctitle,kpis,style,chart)
-    else:
+    if True:
         phead("관측 · 2025.12 ~ 2026.01", "유출 전후 포트폴리오 변화",
               "일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
         C = D["comp"].copy()
@@ -480,15 +482,7 @@ elif page == "위기상황 테스트":
 
 # =====================================================================
 elif page == "노출·모의 한도":
-    import risk_monitor as monitor_ui
-    view=st.radio("노출·모의 한도 보기",["위험 노출·한도","정기 점검표","정기 보고"],horizontal=True,index={"monitor":1,"report":2}.get(st.query_params.get("mode"),0),label_visibility="collapsed")
-    if view=="정기 보고":
-        phead("위험 모니터링", "정기 위험 보고자료", "운용사와 상품을 선택하면 주요 변화와 확인 사항을 정리합니다.")
-        reports.report(card,ctitle,kpis)
-    elif view=="정기 점검표":
-        phead("위험 모니터링", "정기 점검표")
-        monitor_ui.review(card,ctitle,kpis)
-    else:
+    if True:
         phead("위험 노출 · 한도 관리", "위험 노출 진단과 모의 한도",
               f"{ASOF.replace('-', '.')} 구성, 순자산은 2026.11.30 기준. 한도 수치는 분석용 예시이며 규정 수치가 아닙니다.")
         E = reports.manager(D["expo"],"exposure_manager")
