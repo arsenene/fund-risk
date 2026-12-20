@@ -303,7 +303,7 @@ def show(proc,day):
     st.markdown(html,unsafe_allow_html=True)
     if not code:
         with st.expander('상품별 지표와 상세 화면'):
-            st.caption('열 제목을 눌러 정렬하고 상단 ETF 검색에서 개별 상품을 선택하세요. 빈칸은 자료 부족 또는 적용 대상 제외입니다.')
+            st.caption('열 제목을 눌러 정렬하고 상단 ETF 검색에서 개별 상품을 선택하세요. 회색 None은 자료 부족 또는 적용 대상 제외입니다(예: 유동성 지표는 단기자금 실물형만 산출).')
             grid=pd.DataFrame(index=chosen.index)
             grid['상품']=chosen.isu_nm
             grid['VaR 초과 횟수(250개)']=chosen.exc_250.where(chosen.test_days_250>=250)
@@ -312,4 +312,4 @@ def show(proc,day):
             grid['7일 확보(%)']=chosen.known7*100
             grid['역대 최악 5일 유출(%)']=chosen.obs_worst5d*100
             grid['1년 초과수익률(%p)']=chosen.excess*100
-            st.dataframe(grid.round(2),hide_index=True,width='stretch',column_config={'상품':st.column_config.TextColumn(width='medium')})
+            st.dataframe(grid.round(2),hide_index=True,width='stretch',column_config={'상품':st.column_config.TextColumn(width='medium'),'VaR 초과 횟수(250개)':st.column_config.NumberColumn(format='%d'),'집중도 변화(%p)':st.column_config.NumberColumn(format='%.2f'),'내일 확보(%)':st.column_config.NumberColumn(format='%.2f'),'7일 확보(%)':st.column_config.NumberColumn(format='%.2f'),'역대 최악 5일 유출(%)':st.column_config.NumberColumn(format='%.2f'),'1년 초과수익률(%p)':st.column_config.NumberColumn(format='%.2f')})
