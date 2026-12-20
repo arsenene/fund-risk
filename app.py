@@ -1,14 +1,14 @@
 """단기자금·채권형 ETF 위험 점검 — Streamlit 앱.
 
 data/processed/의 분석 결과 CSV만 읽는다(DB 불필요).
-실행: streamlit run app.py   (화면 지정: ?p=0~5)
+실행: streamlit run app.py   (화면 지정: ?p=0~6)
 """
 from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-import risk_export as reports
+import report_views as reports
 
 PROC = Path(__file__).resolve().parent / "data" / "processed"
 ASOF = "2026-12-17"
@@ -217,11 +217,11 @@ st.markdown(
 )
 from html import escape
 from urllib.parse import urlencode
-import risk_review as monitor_ui
+import daily_checks as monitor_ui
 
 # Keep the old numeric links independent of the position in the menu.
-PAGES = ["종합 현황","정기 점검","유출 경보","유동성 점검","위기상황 테스트","정기 보고"]
-ROUTES = [('0',''),('4','monitor'),('2','monitor'),('1',''),('3',''),('4','report')]
+PAGES = ["종합 현황","정기 점검","일별 모니터링","성과분석","유동성 점검","위기상황 테스트","정기 보고"]
+ROUTES = [('0',''),('4','monitor'),('2','monitor'),('6',''),('1',''),('3',''),('4','report')]
 def go_to(index,etf='',metric=''):
     p,mode=ROUTES[index]
     st.session_state.risk_nav=PAGES[index]
@@ -236,7 +236,7 @@ def change_page():
 
 q=st.query_params.get('p','0')
 mode=st.query_params.get('mode','')
-idx={'0':0,'1':3,'2':2,'3':4,'4':5 if mode=='report' else 1,'5':4}.get(q,0)
+idx={'0':0,'1':4,'2':2,'3':5,'4':6 if mode=='report' else 1,'5':5,'6':3}.get(q,0)
 if st.session_state.get('risk_nav') not in PAGES:
     st.session_state.risk_nav=PAGES[idx]
 page=st.segmented_control("화면",PAGES,key='risk_nav',on_change=change_page,
@@ -248,7 +248,7 @@ if page=="종합 현황":
     new=checks[checks.change.eq('신규 초과')]
     issues=checks[checks.change.eq('신규 이상')]
     resolved=checks[checks.change.eq('해소')]
-    both=new[new['data_check'].fillna('').astype(str).ne('')] if 'data_check' in new else new.iloc[:0]
+    both=new[new.data_check.notna()]
     st.markdown("""<style>
     .desk{background:#102f50;color:white;padding:22px 26px;border-radius:14px;margin:4px 0 2px;word-break:keep-all}
     .desk small{font-size:13px;color:#9eeada;font-weight:650}
@@ -296,7 +296,7 @@ if page=="종합 현황":
             st.caption(f'신규 초과 {len(new)}건 중 {len(both)}건은 같은 상품에 신규 데이터 이상도 있습니다. 원자료를 먼저 확인하세요.')
         st.button('전체 점검 결과 보기 →',on_click=go_to,args=(1,),type='primary')
     ctitle('업무별 바로가기')
-    items=[('정기 점검','지표별 변화와 원인 종목 확인',1),('유출 경보','5일·20일 좌수 감소와 경보 이력 확인',2),('위기상황 테스트','금리 상승과 환매가 겹칠 때 손실 추정',4),('정기 보고','점검 의견과 Excel 자료 생성',5)]
+    items=[('정기 점검','지표별 변화와 원인 종목 확인',1),('일별 모니터링','유출 경보와 VaR·CVaR·DV01 확인',2),('성과분석','기초지수 대비 성과와 수익률 요인 분해',3),('위기상황 테스트','금리 상승과 환매가 겹칠 때 손실 추정',5)]
     links=''.join(f'<a target="_self" href="?p={ROUTES[i][0]}&amp;mode={ROUTES[i][1]}"><b>{name} →</b>{desc}</a>' for name,desc,i in items)
     st.markdown('<div class="jobs">'+links+'</div>',unsafe_allow_html=True)
     st.caption('공시자료로 재구성한 모의 점검입니다. 실제 규정 위반 여부는 판단하지 않습니다. 일별 유출 경보는 2026.11.30까지의 시세를 사용합니다.')
@@ -411,9 +411,13 @@ elif page == "유동성 점검":
                      hide_index=True, width="stretch")
 
 # =====================================================================
-elif page == "유출 경보":
-    view=st.radio("유출 분석",["일별 유출 경보","2025년 유출 전후 구성"],horizontal=True,index=int(q=='2' and mode!='monitor'),label_visibility="collapsed")
-    if view=="일별 유출 경보":
+elif page == "일별 모니터링":
+    view=st.radio("유출 분석",["일별 유출 경보","시장위험(VaR·DV01)","2025년 유출 전후 구성"],horizontal=True,index=1 if mode=="var" else 2 if q=="2" and mode!="monitor" else 0,label_visibility="collapsed")
+    if view=="시장위험(VaR·DV01)":
+        import var_view
+        phead("일별 모니터링","시장위험 · 1일 99% 역사적 VaR","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
+        var_view.show(PROC,card,ctitle,kpis,style,chart)
+    elif view=="일별 유출 경보":
         phead("위험 모니터링", "일별 유출 경보")
         monitor_ui.alerts(card,ctitle,kpis,style,chart)
     else:
@@ -461,6 +465,10 @@ elif page == "유출 경보":
                          .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
 
     # =====================================================================
+elif page == "성과분석":
+    import perf_view
+    perf_view.show(PROC,card,ctitle,kpis,style,chart)
+
 elif page == "위기상황 테스트":
     view=st.radio("시나리오",["결합 충격","2022 신용경색"],horizontal=True,index=int(q=="5"),label_visibility="collapsed")
     if view=="결합 충격":
