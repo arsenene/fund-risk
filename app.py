@@ -267,10 +267,10 @@ if page=="종합 현황":
     .finds{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 18px}
     .finds a{display:block;background:white;border:1px solid #dae5ee;border-radius:12px;padding:16px 18px;text-decoration:none!important;color:#456079!important;font-size:13.5px;word-break:keep-all;line-height:1.5}
     .finds a:hover{background:#f5faff;box-shadow:inset 0 0 0 1px #bdd7ec}
-    .finds .tag{font-size:12.5px;font-weight:700;color:#175f9d}
+    .finds .tag{font-size:15px;font-weight:700;color:#175f9d}
     .finds .num{font-size:30px;font-weight:750;color:#102f50;letter-spacing:-.03em;font-variant-numeric:tabular-nums;margin:4px 0 2px}
     .finds .lab{color:#153553;font-weight:650;font-size:14px;margin-bottom:6px}
-    .finds .so{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #e8eef4;color:#2b4a66}
+    .finds .so{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #e8eef4;color:#667085;font-size:12.5px}
     .finds .go{display:block;margin-top:8px;color:#175f9d;font-weight:650}
     .jobs{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
     .jobs a{background:white;border:1px solid #dae5ee;border-radius:11px;padding:16px;word-break:keep-all;color:#456079!important;text-decoration:none!important;font-size:14px}
@@ -289,30 +289,30 @@ if page=="종합 현황":
     st.markdown(f"""<div class="desk"><small>기준일 {asof}　·　공시자료 기반 모의 점검</small>
     <h1>ETF 위험 점검·보고</h1><p>국내 단기자금·채권형 ETF의 시장·신용·유동성 위험과 운용 성과를 분석하고, 이상 징후 선별부터 원인 확인과 보고자료 작성까지 지원합니다.</p>
     <div class="flow">{flow}</div></div>""",unsafe_allow_html=True)
-    # 주요 분석 결과: 모두 결과 CSV에서 계산
+    # 분석 사례: 모두 결과 CSV에서 계산
     V=pd.read_csv(PROC/"var_summary.csv")
     vb=V[V.category.eq('채권')]
     vk,vn=int(vb.exc_all.sum()),int(vb.test_days.sum())
     finds=[]
-    finds.append(('시장위험','?p=2&mode=var',f'{vk/vn:.2%}','채권형 ETF 1일 99% VaR 초과율',
-                  f'기대 초과율 1%보다 높았다(검증 {vn:,}개 관측 중 {vk:,}건, 분배락 추정일 제외).',
-                  '최근 1년 자료만 쓰는 VaR는 급변기 손실을 낮게 잡는다. 위기상황 테스트로 보완한다.','시장위험 화면'))
+    finds.append(('VaR가 실제 손실을 잘 잡았나?','?p=2&mode=var',f'{vk/vn:.2%}','채권형 ETF 1일 99% VaR 초과율 (기대 1%)',
+                  f'검증 {vn:,}개 관측 중 {vk:,}건이 VaR를 넘어 기대치보다 높았습니다. 상품×일 합산값이며 정식 검정은 하지 않았고, 위기상황 테스트로 보완합니다.',
+                  f'채권형 {len(vb)}종 · 상품별 전 관측 기간 · 분배락 추정일 제외','시장위험 화면'))
     bd=bond[bond.metric.isin(['dur_gap','excess_250']) & bond.status.eq('초과')]
     both_b=bd.groupby('isu_nm').metric.nunique()
     if (both_b==2).any():
         nm=both_b[both_b==2].index[0]; r=bond[bond.isu_nm==nm].set_index('metric')
-        finds.append(('성과·금리위험','?p=4&mode=bond',monitor_ui.fmt(r.at['dur_gap','value'],'years',True),f'{escape(nm)}의 기초지수 대비 듀레이션 차이',
-                      f'금리가 오른 최근 250일 성과는 기초지수보다 {r.at["excess_250","value"]*100:+.2f}%p였다.'.replace('-','−'),
-                      '추가 금리 위험이 의도한 운용 범위인지, 부진에 얼마나 기여했는지 확인한다.','채권형 점검표'))
+        finds.append(('기초지수보다 금리 위험을 더 지고 있나?','?p=4&mode=bond',monitor_ui.fmt(r.at['dur_gap','value'],'years',True),f'{escape(nm)}의 기초지수 대비 듀레이션 차이',
+                      f'금리가 오른 최근 250일 성과는 기초지수보다 {r.at["excess_250","value"]*100:+.2f}%p였습니다. 추가 금리 위험이 의도한 운용 범위인지 확인할 대상입니다.'.replace('-','−'),
+                      f'채권형 {bond.etf_cd.nunique()}종 중 듀레이션 차이·성과 모두 모의 한도 초과 · 최근 250일','채권형 점검표'))
     ok7=S[S.cover_15_lu0>=1]; gap1=ok7[ok7.cover_front15<1]
-    finds.append(('유동성위험','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급이 부족',
-                  f'실물 단기자금 {len(S)}종, 15% 환매를 전액 현금으로 지급한다고 가정했다.',
-                  '유동자산 총량과 지급일별 가용자금을 함께 확인해야 한다.','유동성 점검'))
-    ctitle('주요 분석 결과','공시자료와 모형 가정으로 추정한 결과입니다. 카드를 누르면 근거 화면으로 이동합니다.')
+    finds.append(('환매대금을 지급일에 낼 수 있나?','?p=1',f'{len(ok7)}종 중 {len(gap1)}종','7일 기준으로는 충당되지만 다음 영업일(T+1) 지급은 부족',
+                  '15% 환매를 전액 현금으로 지급한다고 가정했습니다. 결과가 지급일 가정에 따라 달라지므로, 유동자산 총량과 지급일별 가용자금을 함께 봐야 합니다.',
+                  f'실물 단기자금 {len(S)}종 · {asof} 구성 기준','유동성 점검'))
+    ctitle('분석 사례','공시자료와 모형 가정으로 분석한 대표 사례입니다. 아래 정기 점검 결과와는 별개이며, 카드를 누르면 근거 화면으로 이동합니다.')
     st.markdown('<div class="finds">'+''.join(
-        f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">→ {so}</span><span class="go">{g} ›</span></a>'
+        f'<a target="_self" href="{escape(u)}"><span class="tag">{t}</span><div class="num">{n}</div><div class="lab">{l}</div>{f}<span class="so">{so}</span><span class="go">{g} ›</span></a>'
         for t,u,n,l,f,so,g in finds)+'</div>',unsafe_allow_html=True)
-    ctitle('정기 위험 점검',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
+    ctitle(f'이번 정기 점검 ({checks.prev_asof.max().replace("-",".")} → {asof})',f'단기자금 {checks.etf_cd.nunique()}종·채권형 {bond.etf_cd.nunique()}종의 위험지표를 직전 기준일({checks.prev_asof.max().replace("-",".")})과 비교했습니다. 모의 한도는 공시자료로 정한 예시 기준이며 실제 운용 규정이 아닙니다.')
     kpis([('점검 대상',f'{checks.etf_cd.nunique()+bond.etf_cd.nunique()}종',f'단기자금 {checks.etf_cd.nunique()}종 · 채권형 {bond.etf_cd.nunique()}종',BLUE),
           ('신규 모의 한도 초과',f'{len(new)+len(bond_new)}건',f'직전엔 한도 안 · 단기자금 {len(new)}건 · 채권형 {len(bond_new)}건',CRIT),
           ('초과 악화',f'{checks.change.eq("초과 악화").sum()}건','이미 초과였는데 더 나빠짐 · 단기자금',WARN),
@@ -330,7 +330,7 @@ if page=="종합 현황":
                 if len(day_gap):match=day_gap
             if not len(match):continue
             row=match.iloc[0]
-            label={'issuer_top5':'특정 발행사에 돈이 몰렸다(상위 5개 비중)','cover_front15':'다음 날 환매대금이 부족할 수 있다','cash_check':'구성금액이 맞지 않는다(자료 오류 가능)'}[metric]
+            label={'issuer_top5':'특정 발행사 비중이 커졌습니다(상위 5개 비중)','cover_front15':'다음 영업일 환매대금이 부족할 수 있습니다','cash_check':'구성금액이 맞지 않습니다(자료 오류 가능)'}[metric]
             action={'issuer_top5':'다음 조치: 신규 편입 사유와 발행사별 신용한도 확인','cover_front15':'다음 조치: 지급일별 가용자금과 만기 일정 확인','cash_check':'다음 조치: 원자료 확인 후 재판정'}[metric]
             flag=metric=='cash_check'
             url=escape('?'+urlencode(dict(p=4,mode='monitor',etf=row.etf_cd,metric=metric)))
@@ -340,7 +340,7 @@ if page=="종합 현황":
             nm=b.index[0]; r=bond_over[bond_over.isu_nm==nm]
             g=r[r.metric=='dur_gap']
             url=escape('?'+urlencode(dict(p=4,mode='bond')))
-            queue.append(f'<a href="{url}" target="_self"><span>채권형 초과</span><b>{escape(nm)}</b><div>기초지수보다 금리 위험을 더 지고 성과가 뒤처졌다({len(r)}개 지표)<small>다음 조치: 듀레이션 운용 범위와 부진 사유 확인</small></div><em>{"듀레이션 차이 "+monitor_ui.fmt(g.value.iat[0],"years",True) if len(g) else ""}</em><i>›</i></a>')
+            queue.append(f'<a href="{url}" target="_self"><span>채권형 초과</span><b>{escape(nm)}</b><div>기초지수보다 금리 위험을 더 지고 성과가 뒤처졌습니다({len(r)}개 지표)<small>다음 조치: 듀레이션 운용 범위와 부진 사유 확인</small></div><em>{"듀레이션 차이 "+monitor_ui.fmt(g.value.iat[0],"years",True) if len(g) else ""}</em><i>›</i></a>')
         st.markdown('<div class="queue">'+''.join(queue)+'</div>',unsafe_allow_html=True)
         if len(both):
             st.caption(f'신규 초과 {len(new)}건 중 {len(both)}건은 같은 상품에 신규 데이터 이상도 있습니다. 원자료를 먼저 확인하세요.')
