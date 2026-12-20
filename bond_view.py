@@ -24,7 +24,7 @@ def show(card, ctitle, kpis, go_to=None):
         st.info('채권형 점검 CSV가 준비되면 결과가 표시됩니다.')
         return
     s = read_file(p, p.stat().st_mtime_ns).copy()
-    st.caption(f"{s.prev_asof.iat[0]} → {s['asof'].iat[0]}  ·  채권형 ETF {s.etf_cd.nunique()}종, 지표마다 직전 250개 관측으로 계산합니다. 모의 한도는 실제 운용 규정과 다릅니다.")
+    st.caption(f"{s.prev_asof.iat[0]} → {s['asof'].iat[0]}  ·  채권형 ETF {s.etf_cd.nunique()}종, 지표마다 직전 250개 관측 기준")
     fund = s[s.metric != 'var_exc_250']
     over = fund[fund.status.eq('초과')]
     kpis([('점검 대상', f'{s.etf_cd.nunique()}종', '상장 중 채권형 ETF', '#266ba9'),
@@ -70,4 +70,4 @@ def show(card, ctitle, kpis, go_to=None):
         na = r[r.status.isin(BAD + ['해당없음'])]
         if len(na):
             st.caption(' · '.join(f'{v.label}: {v.reason}' for v in na.itertuples() if isinstance(v.reason, str)))
-    st.info('듀레이션은 ETF 총수익률과 기초지수 수익률을 같은 기간 국고 3·5·10년 평균 금리 변화에 각각 회귀해 구한 실증값이라, 보유종목으로 계산한 듀레이션과 다를 수 있습니다. VaR 초과 횟수는 상품의 문제가 아니라 VaR 모형이 위험을 낮게 잡는지 점검하는 신호입니다.')
+    st.caption('듀레이션은 금리 변화에 회귀해 구한 실증값이고, VaR 초과 횟수는 모형 점검 신호입니다.')

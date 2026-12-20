@@ -51,7 +51,7 @@ def review(card,ctitle,kpis,go_to):
     s=s[s['asof']==asof].copy()
     if s.empty:return
     prior=s['prev_asof'].dropna().astype(str).max() if 'prev_asof' in s else None
-    st.caption(f'{prior or "직전 기준일"} → {asof}  ·  상품과 지표의 조합을 한 건으로 집계합니다. 모의 한도는 실제 운용 규정과 다릅니다.')
+    st.caption(f'{prior or "직전 기준일"} → {asof}  ·  상품과 지표의 조합을 한 건으로 집계합니다.')
     names=dict(zip(cfg.metric,cfg.label))
     units=dict(zip(cfg.metric,cfg.unit))
     cfg['label']=cfg.label.replace({'순부채 비중(음수 원화현금)':'음수 원화현금 비중'})
@@ -145,7 +145,7 @@ def alerts(card,ctitle,kpis,style,chart):
     period=right.selectbox('조회 구간',['2025년 12월','최근 60거래일','전체 기간'],key='flow_period')
     allrows=d[d.etf_cd==code].sort_values('bas_dd')
     x=allrows[allrows.bas_dd.dt.strftime('%Y-%m')=='2025-12'] if period=='2025년 12월' else allrows.tail(60) if period=='최근 60거래일' else allrows
-    st.caption('좌수 감소율 = 1 − 당일 상장좌수 ÷ 이전 기준일 상장좌수. 양수는 감소, 음수는 증가를 나타냅니다. 경보는 관측된 변화에 대한 확인 신호입니다.')
+    st.caption('좌수 감소율 = 1 − 당일 상장좌수 ÷ 이전 기준일 상장좌수 (양수는 감소)')
     if x.empty:st.info('해당 기간의 관측치가 없습니다. 다른 구간을 선택하세요.')
     else:
         stats=[]

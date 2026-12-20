@@ -141,9 +141,6 @@ def load(stamp):
     rd = lambda f: pd.read_csv(PROC / f, encoding="utf-8-sig")  # noqa: E731
     return {
         "stress": rd(f"stress_{ASOF}.csv"),
-        "expo": rd(f"exposure_{ASOF}.csv"),
-        "limits": rd(f"limits_{ASOF}.csv"),
-        "limdef": rd("limits_definition.csv"),
         "comp": rd("composition_2025.csv"),
         "rates22": rd("stress_2022_rates.csv"),
         "etf22": rd("stress_2022_etf.csv"),
@@ -366,7 +363,7 @@ if page=="종합 현황":
 elif page == "유동성 점검":
     phead("유동성 위험", "환매 가정별 자금 충당 여부",
           "7일 누적 기준으로, 만기 전 매각 없이 현금·단기 만기 자산(L1+L2)과 만기 미상분 중 7일 내 만기분으로 환매를 감당할 수 있는지 봅니다.")
-    st.caption("양수 원화현금은 전액 가용하다고 가정하고 음수는 별도 표시합니다. 실제 지급 가능액은 다를 수 있습니다.")
+    st.caption("양수 원화현금은 전액 가용, 음수는 별도 표시합니다.")
     with card():
         ctitle("가정 설정 · 7일 누적")
         a, b, c, d = st.columns(4)
@@ -474,17 +471,8 @@ elif page == "유동성 점검":
 
 # =====================================================================
 elif page == "일별 모니터링":
-    view=st.radio("유출 분석",["일별 유출 경보","시장위험(VaR·DV01)","2025년 유출 전후 구성"],horizontal=True,index=1 if mode=="var" else 2 if q=="2" and mode!="monitor" else 0,label_visibility="collapsed")
-    if view=="시장위험(VaR·DV01)":
-        import var_view
-        phead("일별 모니터링","시장위험 · 1일 99% 역사적 VaR","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
-        var_view.show(PROC,card,ctitle,kpis,style,chart)
-    elif view=="일별 유출 경보":
-        phead("위험 모니터링", "일별 유출 경보")
-        monitor_ui.alerts(card,ctitle,kpis,style,chart)
-    else:
-        phead("관측 · 2025.12 ~ 2026.01", "유출 전후 포트폴리오 변화",
-              "일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
+    def history_2025():
+        st.caption("일별 구성종목으로 본 변화입니다. 편출은 관측일 뿐 매각 확정이 아닙니다(만기 상환·교체 매매·현물 환매도 같은 모습).")
         C = D["comp"].copy()
         C["bas_dd"] = pd.to_datetime(C["bas_dd"])
         C = C[C["bas_dd"] >= "2025-12-01"]  # 11/28은 일부 상품의 좌수 반영이 하루 늦어 제외
@@ -492,12 +480,12 @@ elif page == "일별 모니터링":
         order = C.groupby("isu_nm")["aum"].max().sort_values(ascending=False).index.tolist()
         sel = st.selectbox("상품", order,key="history_product_"+st.session_state.history_manager)
         X = C[C["isu_nm"] == sel].sort_values("bas_dd")
-        cut = st.radio("비교 종료일", ["전체 기간", "2025.12.30", "2026.01.02"], horizontal=True, index=1 if st.query_params.get("end")=="dec" else 0)
+        cut = st.radio("비교 종료일", ["전체 기간", "2025.12.30", "2026.01.02"], horizontal=True, index=1 if st.query_params.get("end")=="dec" else 0, key="history_cut")
         if cut != "전체 기간":
             X = X[X.bas_dd <= pd.Timestamp(cut)]
         if X.empty:
             st.info("이 기간에 공시 자료가 없습니다. 전체 기간을 선택하세요.")
-            st.stop()
+            return
         base, last = X.iloc[0], X.iloc[-1]
         st.caption(f"비교 기간 {base['bas_dd']:%Y.%m.%d} ~ {last['bas_dd']:%Y.%m.%d} · HHI는 발행사별 비중(%)의 제곱합으로, 높을수록 일부 발행사에 집중됩니다.")
         X = X.assign(shr_idx=X["shrs"] / base["shrs"] - 1, known7=X["L1"] + X["L2"])
@@ -522,9 +510,20 @@ elif page == "일별 모니터링":
                 chart(f)
         st.markdown('<div class="note">양수 원화현금 전액 인정·음수 미차감 가정입니다. 만기 미상 자산 비중이 크면 전체 유동성 완충분의 변화는 확정할 수 없고, 집중도 상승이 곧 신용위험 상승을 뜻하지도 않습니다.</div>',
                     unsafe_allow_html=True)
-        with st.expander("표로 보기"):
+        if st.toggle("표로 보기", key="history_table"):
             st.dataframe(X[["bas_dd", "shrs", "aum", "L1", "L2", "LU", "top1_w", "top5_w", "hhi", "wam_eff_days", "n_hold"]]
                          .assign(bas_dd=X["bas_dd"].dt.date), hide_index=True, width="stretch")
+
+    view=st.radio("유출 분석",["일별 유출 경보","시장위험(VaR·DV01)"],horizontal=True,index=1 if mode=="var" else 0,label_visibility="collapsed")
+    if view=="시장위험(VaR·DV01)":
+        import var_view
+        phead("일별 모니터링","시장위험 · 1일 99% 역사적 VaR","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
+        var_view.show(PROC,card,ctitle,kpis,style,chart)
+    else:
+        phead("위험 모니터링", "일별 유출 경보")
+        monitor_ui.alerts(card,ctitle,kpis,style,chart)
+        with st.expander("사례: 2025년 말 대량 유출 전후 포트폴리오 변화 (2025.12 ~ 2026.01)"):
+            history_2025()
 
     # =====================================================================
 elif page == "성과분석":
@@ -609,81 +608,40 @@ elif page == "정기 보고":
     phead("위험 모니터링","단기자금 ETF 정기 위험 보고자료","단기자금 ETF 47종의 주요 위험지표 변화와 추가 확인 사항을 운용사·상품별로 정리합니다. 채권형 점검 결과는 정기 점검 → 채권형 점검표에서 확인합니다.")
     reports.report(card,ctitle,kpis)
 elif page == "정기 점검":
-    view=st.radio("정기 점검 보기",["단기자금 점검표","채권형 점검표","위험 노출·한도"],horizontal=True,index=1 if mode=="bond" else int(q=="4" and mode!="monitor")*2,label_visibility="collapsed")
+    view=st.radio("정기 점검 보기",["단기자금 점검표","채권형 점검표"],horizontal=True,index=1 if mode=="bond" else 0,label_visibility="collapsed")
     if view=="채권형 점검표":
         phead("위험 모니터링","채권형 정기 점검표","기초지수 대비 듀레이션·성과·추적오차와 VaR 모형을 모의 한도로 점검합니다.")
         import bond_view
         bond_view.show(card,ctitle,kpis,go_to)
-    elif view=="단기자금 점검표":
+    else:
         phead("위험 모니터링","정기 점검표")
         monitor_ui.review(card,ctitle,kpis,go_to)
-    else:
-        phead("위험 노출 · 한도 관리", "위험 노출 진단과 모의 한도",
-              f"{ASOF.replace('-', '.')} 구성, 순자산은 2026.11.30 기준. 한도 수치는 분석용 예시이며 규정 수치가 아닙니다.")
-        E = reports.manager(D["expo"],"exposure_manager")
-        cats = ["전체"] + E["sub_category"].dropna().value_counts().index.tolist()
-        g = st.selectbox("유형", cats, index=cats.index("머니마켓") if "머니마켓" in cats else 0,key="expo_cat_"+st.session_state.exposure_manager)
-        if g != "전체":
-            E = E[E["sub_category"] == g]
-        E = E.sort_values("net_asset", ascending=False)
-        st.caption("모바일에서는 표를 좌우로 밀어 추가 항목을 확인하세요. 모의 경보는 실제 규정 위반을 뜻하지 않습니다.")
-        with card():
-            ctitle("위험 노출 진단", "신용물·발행사 집중·유동화 관련 비중(발행사명 기준 추정)·만기 확인 비중·스왑 거래상대방")
-            st.dataframe(pd.DataFrame({
-                "ETF": E["isu_nm"], "순자산": E["net_asset"].map(eok), "신용물": E["credit_w"].map(pct),
-                "1위 발행사": E["issuer_top1"].map(pct), "상위 5개": E["issuer_top5"].map(pct), "HHI": (E["issuer_hhi"] * 1e4).round(0),
-                "유동화 관련 추정": E["spc_w"].map(pct), "만기 확인 비중(전체 자산 기준)": E["mat_known_w"].map(pct),
-                "스왑 최대 거래상대방": E["swap_top1"].map(pct),
-            }), hide_index=True, width="stretch", height=320)
-            st.caption("만기 확인 비중은 전체 자산 중 만기를 확인할 수 있는 자산의 비중입니다. 정기 점검표의 만기 식별률은 신용물과 특수채를 기준으로 계산합니다.")
-        with card():
-            ctitle("모의 한도표", "경보선 도달 → 운용역 통보 · 한도 초과 → 위원회 보고")
-            LD = D["limdef"]
-            unit = LD["지표"].map({"wam_eff_days": "일", "cover_15_lu0": "배", "cover_obs_lu0": "배"}).fillna("")
-            def fmtv(v, u):
-                if pd.isna(v):
-                    return "—"
-                return pct(v) if u == "" else (f"{v:.0f}{u}" if u == "일" else f"{v:.2f}{u}")
-            st.dataframe(pd.DataFrame({
-                "지표": LD["설명"], "경보선": [fmtv(v, u) for v, u in zip(LD["경보선"], unit)],
-                "한도": [fmtv(v, u) for v, u in zip(LD["한도"], unit)],
-                "머니마켓 중앙값": [fmtv(v, u) for v, u in zip(LD["머니마켓_p50"], unit)],
-            }), hide_index=True, width="stretch")
-        with card():
-            L = D["limits"][D["limits"].etf_cd.isin(E.etf_cd)].sort_values("aum_억", ascending=False)
-            if g != "전체":
-                L = L[L["sub_category"] == g]
-            ctitle("상품별 판정 · 기본 지표", "정기 점검표는 일시 환매와 음수 원화현금 등 별도 지표까지 포함합니다.")
-            cell = lambda v, s, f: "—" if pd.isna(v) else f"{f(v)} ({s})"  # noqa: E731
-            if L.empty:
-                st.info("이 유형은 실물 단기자금 ETF 35종의 모의 판정 범위에 포함되지 않습니다.")
-            judgement = pd.DataFrame({
-                "ETF": L["isu_nm"],
-                "1위 발행사": [cell(v, s, pct) for v, s in zip(L["issuer_top1"], L["issuer_top1_상태"])],
-                "상위 5개": [cell(v, s, pct) for v, s in zip(L["issuer_top5"], L["issuer_top5_상태"])],
-                "유동화 관련": [cell(v, s, pct) for v, s in zip(L["spc_w"], L["spc_w_상태"])],
-                "잔존일수": [cell(v, s, lambda x: f"{x:.0f}일") for v, s in zip(L["wam_eff_days"], L["wam_eff_days_상태"])],
-                "충당비율": [cell(v, s, lambda x: f"{x:.2f}배") for v, s in zip(L["cover_15_lu0"], L["cover_15_lu0_상태"])],
-                "초과": L["초과수"], "주의": L["주의수"], "데이터 경보": L["데이터경보"].fillna(""),
-            })
-            def signal(v):
-                if isinstance(v, str):
-                    for token, color, bg in [("(초과)", "#9c2029","#ffe9ea"),("(주의)", "#814b00","#fff2d7"),("(판단보류)", "#415777","#eaf0fc")]:
-                        if token in v:
-                            return f"color:{color};background-color:{bg}"
-                return ""
-            if not L.empty:
-                st.dataframe(judgement.style.map(signal), hide_index=True, width="stretch")
-            st.caption("충당비율이 기준 미만이어도 만기 미상 자산의 실제 만기에 따라 결론이 바뀌면 판단을 보류합니다.")
 
     # =====================================================================
 with st.expander("계산 기준과 용어"):
     st.markdown("""
+**공통**
+- **모의 기준(한도)** 공시 자료에 맞춰 자체 설정한 위험관리 기준이며 실제 운용 규정과 다릅니다. 실제 규정 위반 여부는 판단하지 않습니다.
+- **경보·초과**는 관측된 변화에 대한 확인 신호이며, 발생 빈도만으로 예측력이나 적정 기준을 판단하지 않습니다.
+- **관측 구간** 일별 시세 2020.01~2026.12.17, 구성 기준 2026.12.17. 정기 점검의 비교 기준일은 2026.11.30입니다.
+
+**유동성·위기상황**
 - **충당비율**은 기한 내 가용자산을 현금 지급 필요액으로 나눈 값입니다. 1배 미만은 모형상 추가 재원이 필요하다는 뜻입니다.
 - **L1** 현금·예금·RP·국고·통안 / **L2** 7일 이내 만기 / **L3** 8~30일 / **L4** 30일 초과 / **LU** 만기 미상 신용물·특수채
+- **원화현금** 양수는 전액 가용하다고 가정하고 음수는 별도 표시합니다. 실제 지급 가능액은 다를 수 있습니다.
 - **현물 환매**는 바스켓 지급분만큼 모든 자산이 비례해 감소한다고 가정했습니다. 실제 지급 방식은 상품과 청구 조건에 따라 다릅니다.
-- **관측 구간** 일별 시세 2020.01~2026.12.17, 구성 기준 2026.12.17. 순자산 비교는 2026.11.30 기준입니다.
 - **1bp**는 0.01%p입니다. 시나리오 손실은 실제 발생한 손실이나 미래 손실 예상치가 아닙니다.
+
+**시장위험(VaR·DV01)**
+- **VaR 구간**은 바젤 신호등 기준(250일 중 초과 0–4회 녹색, 5–9회 황색, 10회 이상 적색)을 빌린 모의 기준입니다. 최근 검증일이 250일 미만인 상품은 구간을 매기지 않습니다. '5회 이상' 열의 분모는 최근 250일 검증일이 다 찬 상품입니다.
+- **VaR 초과 횟수**는 상품의 문제가 아니라 VaR 모형이 위험을 낮게 잡는지 점검하는 신호입니다.
+- **분배락 처리(VaR)** 분배금 원자료가 없어, 그날 이전 250일 자료로 추정한 금리 모형으로 설명되지 않는 급락일(잔차 −5σ 미만, 수익률 −0.1% 미만)을 분배락으로 보고 검증에서 뺐습니다. 미래 자료는 쓰지 않으며, 실제 급락이 빠질 수 있어 분배락 포함 시 결과를 함께 적었습니다.
+- **듀레이션**은 NAV(채권형 점검표는 ETF 총수익률과 기초지수 수익률 각각)를 국고 3·5·10년 평균 금리 변화에 회귀해 구한 실증값이라, 보유종목으로 계산한 듀레이션과 다를 수 있습니다. 단기자금형은 설명력이 낮아 참고값으로만 보며, 금리연동형은 금리가 오르면 수익도 오르는 구조라 0 근처입니다. 신용스프레드 민감도는 금리와 함께 움직여 회귀로 안정적으로 분리되지 않아 따로 표시하지 않았습니다.
+
+**성과분석**
+- **초과수익률**은 보수 차감 후 값이라 0보다 약간 낮은 것이 보통입니다. 머니마켓형이 지수보다 높은 경우는 지수 산출 방식을 확인해야 합니다. **추적오차**는 주간 수익률 차이의 표준편차를 연율화한 값입니다.
+- **분배락 처리(성과)** KRX가 공시하는 기초지수 종가와 NAV를 비교했습니다. 총수익지수 추종 상품은 NAV가 지수보다 0.1% 넘게, 그리고 평소 추적 차이(직전 120일)의 6배 넘게 떨어진 날을 분배락일로 보고 그날 수익률을 지수 수익률로 바꿨습니다. 금리 모형 방식과 두 방법 모두 추정이며 실제 분배금 공시와 대조한 것은 아닙니다.
+- **요인분해** 캐리는 회귀 절편 기반 추정치라 실제 이자수익과 같지 않고, 잔차를 종목선택 효과로 해석하지 않습니다. 분배락일은 따로 뺐습니다.
 """)
 st.markdown(f'<div class="foot">공시 자료(KRX 구성종목·일별 시세, 한국은행 ECOS)로 재구성한 외부 추정이며 운용사 내부 자료와 다를 수 있습니다. '
             f'코드와 산출 과정: <a href="{REPO}" target="_blank">{REPO.replace("https://", "")}</a></div>', unsafe_allow_html=True)
