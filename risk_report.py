@@ -97,7 +97,7 @@ def sheets(f,t,csv,day,prev,include):
     known=z.etf_cd.isin(csv('exposure_'+prev).etf_cd)
     z.loc[known,'직전 비중']=z.loc[known,'직전 비중'].fillna(0)
     z['비중 변동']=z['현재 비중']-z['직전 비중']
-    z['추정 편입액(원)']=z['현재 비중']*z.etf_cd.map(csv('exposure_'+day).set_index('etf_cd').net_asset)
+    z['추정 편입액(원)']=z['현재 비중']*z.etf_cd.map(csv('exposure_'+day).set_index('etf_cd').net_asset).astype(float)
     z.insert(0,'상품',z.etf_cd.map(f.isu_nm))
     out['발행사']=z.rename(columns={'issuer':'발행사','etf_cd':'ETF 코드'}).sort_values('추정 편입액(원)',ascending=False)
     h=csv('monitor/check_holdings')
