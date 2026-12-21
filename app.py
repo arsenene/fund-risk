@@ -465,7 +465,9 @@ elif page == "위기상황 테스트":
             fig.add_scatter(y=T["isu_nm"], x=T["combined_15"], mode="markers", name="결합 손실",
                             marker=dict(color=INK, size=9, symbol="line-ns-open", line=dict(width=2)),
                             hovertemplate="%{y}<br>결합 손실 %{x:.2%}<extra></extra>")
-            style(fig, h=17 * len(T) + 70, x_title="잔존 투자자 손실").update_layout(barmode="stack", legend_traceorder="normal")
+            style(fig, h=17 * len(T) + 100, x_title="잔존 투자자 손실").update_layout(
+                barmode="stack", legend_traceorder="normal",
+                margin=dict(t=36), legend=dict(y=1.0, yanchor="bottom"))
             fig.update_xaxes(tickformat=".1%", showgrid=True, gridcolor=GRID)
             fig.update_yaxes(tickfont=dict(size=11))
             chart(fig)
