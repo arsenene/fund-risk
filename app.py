@@ -424,7 +424,7 @@ elif page == "시장위험":
     import var_view
     phead("시장위험","1일 99% 역사적 VaR · CVaR · DV01","직전 자료로 추정한 손실 기준과 실제 NAV 수익률을 비교합니다.")
     src=(mode,st.query_params.get('etf',''))
-    if st.session_state.get('_bond_src')!=src:   # 주소가 바뀌면(링크 이동) 주소의 mode를 따름
+    if st.session_state.get('_bond_src')!=src or 'check_bond_view' not in st.session_state:   # 주소가 바뀌면(링크 이동) 주소의 mode를 따름
         st.session_state['_bond_src']=src
         st.session_state['check_bond_view']=mode=='bond'
     if st.session_state['check_bond_view']:
@@ -521,7 +521,7 @@ elif page == "위기상황 테스트":
 elif page == "정기 보고":
     phead("정기 보고","ETF 위험 점검과 보고자료")
     src=(mode,st.query_params.get('etf',''))
-    if st.session_state.get('_short_src')!=src:   # 주소가 바뀌면(링크 이동) 주소의 mode를 따름
+    if st.session_state.get('_short_src')!=src or 'check_short_view' not in st.session_state:   # 주소가 바뀌면(링크 이동) 주소의 mode를 따름
         st.session_state['_short_src']=src
         st.session_state['check_short_view']=mode=='monitor'
     if st.session_state['check_short_view']:
